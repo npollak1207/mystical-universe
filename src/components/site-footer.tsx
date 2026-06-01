@@ -5,7 +5,8 @@ import { NewsletterSignup } from "@/components/newsletter-signup";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-line bg-haze">
+    <footer className="mt-24 bg-haze">
+      <div className="film-divider" aria-hidden />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
@@ -27,8 +28,12 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-col gap-5 sm:items-end">
           <NewsletterSignup />
-          <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm font-medium text-ink-700">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-ink-700 sm:justify-end">
             <Link href="/" className="transition hover:text-grape">Home</Link>
+            <Link href="/titles" className="transition hover:text-grape">Movies &amp; TV</Link>
+            <Link href="/collections" className="transition hover:text-grape">Collections</Link>
+            <Link href="/tags" className="transition hover:text-grape">Topics</Link>
+            <Link href="/leaderboard" className="transition hover:text-grape">Leaderboard</Link>
             <Link href="/search" className="transition hover:text-grape">Search</Link>
             <a
               href="https://www.youtube.com/@themysticaluniverse9493"

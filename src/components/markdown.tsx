@@ -129,10 +129,18 @@ export function markdownToHtml(markdown: string): string {
   return toHtml(markdown);
 }
 
-export function Markdown({ content, numbered = false }: { content: string; numbered?: boolean }) {
+export function Markdown({
+  content,
+  numbered = false,
+  dropcap = false,
+}: {
+  content: string;
+  numbered?: boolean;
+  dropcap?: boolean;
+}) {
   return (
     <div
-      className={`prose-article max-w-none${numbered ? " prose-list" : ""}`}
+      className={`prose-article max-w-none${numbered ? " prose-list" : ""}${dropcap ? " dropcap" : ""}`}
       dangerouslySetInnerHTML={{ __html: toHtml(content) }}
     />
   );

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
+import { Geist, Geist_Mono, Space_Grotesk, Limelight } from "next/font/google";
 import "./globals.css";
 import { JsonLd } from "@/components/json-ld";
+import { FilmFilters } from "@/components/film-filters";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, YOUTUBE_URL } from "@/lib/site";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -10,6 +11,12 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+});
+// Art-Deco theatre-marquee face for eyebrows, badges & flourishes.
+const limelight = Limelight({
+  variable: "--font-limelight",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -45,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${limelight.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {/* Apply the saved theme before paint to avoid a flash. */}
@@ -55,6 +62,8 @@ export default function RootLayout({
               "(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})()",
           }}
         />
+        {/* SVG filter defs powering the hand-drawn "boiling" ink outlines. */}
+        <FilmFilters />
         <JsonLd
           data={{
             "@context": "https://schema.org",

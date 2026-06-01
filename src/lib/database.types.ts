@@ -6,13 +6,24 @@ export type ArticleStatus = "draft" | "published";
 export type ArticleSource = "manual" | "youtube";
 export type ArticleKind = "standard" | "review" | "list";
 export type TitleKind = "movie" | "tv" | "other";
+export type ReactionKind = "like" | "love" | "mind_blown" | "scared" | "fire";
+export type FollowTarget = "user" | "category" | "title" | "tag";
+export type NotificationKind = "reply" | "mention" | "reaction" | "comment_vote" | "follow";
+
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
 
 export interface Profile {
   id: string;
   username: string;
   display_name: string;
   avatar_url: string | null;
+  banner_url: string | null;
   bio: string | null;
+  links: ProfileLink[];
+  karma: number;
   role: UserRole;
   created_at: string;
 }
@@ -90,8 +101,34 @@ export interface Comment {
   author_id: string;
   parent_id: string | null;
   body: string;
+  edited: boolean;
+  hidden: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Notification {
+  id: string;
+  recipient_id: string;
+  actor_id: string;
+  kind: NotificationKind;
+  article_id: string | null;
+  comment_id: string | null;
+  read_at: string | null;
   created_at: string;
 }
+
+export type NotificationWithContext = Notification & {
+  actor: Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+  article: Pick<Article, "slug" | "title"> | null;
+};
+
+export type ProfileStats = {
+  followers: number;
+  following: number;
+  articles: number;
+  comments: number;
+};
 
 // Convenience shapes for joined reads used in queries.ts
 export type ArticleWithRelations = Article & {

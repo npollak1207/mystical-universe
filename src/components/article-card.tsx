@@ -8,8 +8,17 @@ import { ScoreBadge } from "@/components/review";
 function ScoreOverlay({ article }: { article: ArticleWithRelations }) {
   if (article.kind !== "review" || article.review_score == null) return null;
   return (
-    <div className="absolute right-2 top-2 drop-shadow">
+    <div className="absolute right-2 top-2 z-10 drop-shadow">
       <ScoreBadge score={article.review_score} size="sm" />
+    </div>
+  );
+}
+
+/** Branded placeholder shown when an article has no hero image. */
+function FallbackArt({ article }: { article: ArticleWithRelations }) {
+  return (
+    <div className="fallback-art" aria-hidden>
+      <span>{(article.category?.name ?? article.title).charAt(0).toUpperCase()}</span>
     </div>
   );
 }
@@ -61,10 +70,10 @@ export function FeatureCard({ article }: { article: ArticleWithRelations }) {
   return (
     <Link
       href={`/article/${article.slug}`}
-      className="group relative block overflow-hidden rounded-2xl border border-line shadow-sm transition hover:shadow-[0_24px_50px_-20px_rgba(109,60,245,0.45)]"
+      className="sketch group relative block overflow-hidden rounded-2xl border border-line shadow-sm transition hover:shadow-[0_24px_50px_-20px_rgba(109,60,245,0.45)]"
     >
       <div className="relative aspect-[16/9] w-full bg-cloud">
-        {article.hero_image_url && (
+        {article.hero_image_url ? (
           <Image
             src={article.hero_image_url}
             alt=""
@@ -73,6 +82,8 @@ export function FeatureCard({ article }: { article: ArticleWithRelations }) {
             className="object-cover transition duration-500 group-hover:scale-105"
             priority
           />
+        ) : (
+          <FallbackArt article={article} />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
         <ScoreOverlay article={article} />
@@ -100,10 +111,10 @@ export function ArticleCard({
   return (
     <Link
       href={`/article/${article.slug}`}
-      className={cn("card group flex flex-col overflow-hidden", className)}
+      className={cn("card sketch group flex flex-col overflow-hidden", className)}
     >
-      <div className="relative aspect-[16/9] w-full overflow-hidden bg-cloud">
-        {article.hero_image_url && (
+      <div className="img-grade relative aspect-[16/9] w-full overflow-hidden bg-cloud">
+        {article.hero_image_url ? (
           <Image
             src={article.hero_image_url}
             alt=""
@@ -111,6 +122,8 @@ export function ArticleCard({
             sizes="(max-width: 768px) 100vw, 33vw"
             className="object-cover transition duration-500 group-hover:scale-105"
           />
+        ) : (
+          <FallbackArt article={article} />
         )}
         <ScoreOverlay article={article} />
       </div>

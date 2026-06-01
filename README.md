@@ -6,11 +6,23 @@ Built with **Next.js 16** (App Router, Cache Components) and **Supabase** (Postg
 
 ## Features
 
-- **Public magazine site** — featured rail, latest grid, category rails, article reader, category/tag/author pages, search. Cached content with instant client navigation.
-- **Reader accounts** — sign up, comment (threaded), and bookmark/save articles.
-- **Studio CMS** — authors/admins write Markdown articles, set hero images, feature on the homepage, publish/unpublish.
-- **YouTube import** — pull recent uploads from the channel's public RSS feed into draft articles (title, description, thumbnail, embedded player). **No API key required.**
-- **Roles & RLS** — `reader` / `author` / `admin`, enforced by Postgres Row Level Security.
+### Editorial (ScreenRant-style)
+- **Public magazine site** — featured rail, **trending-this-week** (time-windowed view rollup), latest grid, category rails, collections, article reader, category/tag/title/author pages, search with sort. Cached content with instant client navigation.
+- **Browse hubs** — `/titles`, `/collections`, `/tags` index pages plus per-title **average review score** across all its reviews.
+- **Studio CMS** — authors/admins write Markdown articles & reviews, set hero images, feature on the homepage, publish/unpublish, manage titles & collections.
+- **YouTube import** — pull recent uploads from the channel's public RSS feed into draft articles. **No API key required.**
+
+### Social
+- **Rich profiles** — avatar + banner upload, bio, social links, karma, and badges; every member has a public profile (`/author/[username]`) with their articles and recent comments.
+- **Follow & feed** — follow authors, categories, tags, and titles (watchlist); a personal **Following feed** at `/feed`.
+- **Reactions** — five emoji reactions on every article, alongside bookmarks.
+- **Discussions** — threaded comments with **editing, Top/New sorting, @mentions, upvotes, reporting, and live updates** (Supabase Realtime).
+- **Notifications** — replies, mentions, reactions, comment upvotes, and new followers, with an unread bell in the header.
+- **Gamification** — karma (from upvotes & reactions, via DB triggers) and a community **leaderboard**.
+- **Moderation** — reader reports + admin hide/unhide on comments.
+
+### Foundations
+- **Roles & RLS** — `reader` / `author` / `admin`, enforced by Postgres Row Level Security on every table.
 
 ## Architecture
 
@@ -39,7 +51,7 @@ cp .env.local.example .env.local
 ```
 
 ### 3. Run the database migration
-Open the Supabase **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, and run it. (Or `supabase db push` if you use the CLI.) This creates all tables, RLS policies, the auto-profile trigger, and the `media` storage bucket.
+Open the Supabase **SQL Editor** and run each file in `supabase/migrations/` **in order** (`0001` → `0004`). (Or `supabase db push` if you use the CLI.) This creates all tables, RLS policies, triggers, the `media` storage bucket, and the social layer (reactions, follows, notifications, karma, view-stats rollup). `0004` also adds `comments` to the `supabase_realtime` publication so discussions update live.
 
 ### 4. Seed sample content (optional)
 ```bash
