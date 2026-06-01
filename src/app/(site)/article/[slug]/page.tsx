@@ -12,8 +12,11 @@ import { YoutubeEmbed } from "@/components/youtube-embed";
 import { ViewTracker } from "@/components/view-tracker";
 import { BookmarkControl } from "@/components/bookmark-control";
 import { CommentSection } from "@/components/comment-section";
+import { CommentRealtime } from "@/components/comment-realtime";
+import { ReactionControl } from "@/components/reaction-control";
 import { JsonLd } from "@/components/json-ld";
 import { ReadingProgress } from "@/components/reading-progress";
+import { ClapperboardSkeleton } from "@/components/countdown-leader";
 import { VerdictBox, ScoreBadge } from "@/components/review";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
@@ -51,7 +54,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   return (
     <article className="mx-auto max-w-3xl px-4 py-10">
       {/* Cached article shell — renders instantly from cache on navigation. */}
-      <Suspense fallback={<ArticleSkeleton />}>
+      <Suspense fallback={<ClapperboardSkeleton />}>
         {params.then(({ slug }) => (
           <ArticleBody slug={slug} />
         ))}
@@ -149,7 +152,7 @@ async function ArticleBody({ slug }: { slug: string }) {
           )}
         </div>
 
-        <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">
+        <h1 className="page-title mt-3 text-ink">
           {article.title}
         </h1>
         {article.dek && <p className="mt-3 text-lg text-ink-400">{article.dek}</p>}
@@ -175,15 +178,17 @@ async function ArticleBody({ slug }: { slug: string }) {
       </header>
 
       {article.hero_image_url && !article.youtube_video_id && (
-        <div className="relative my-6 aspect-[16/9] overflow-hidden rounded-2xl border border-line">
-          <Image
-            src={article.hero_image_url}
-            alt=""
-            fill
-            sizes="(max-width: 768px) 100vw, 768px"
-            className="object-cover"
-            priority
-          />
+        <div className="letterbox my-6">
+          <div className="relative aspect-[16/9] overflow-hidden rounded-md">
+            <Image
+              src={article.hero_image_url}
+              alt={article.title}
+              fill
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="object-cover"
+              priority
+            />
+          </div>
         </div>
       )}
 
@@ -194,7 +199,11 @@ async function ArticleBody({ slug }: { slug: string }) {
       <VerdictBox article={article} />
       <TableOfContents content={article.body} />
 
-      <Markdown content={article.body} numbered={article.kind === "list"} />
+      <Markdown
+        content={article.body}
+        numbered={article.kind === "list"}
+        dropcap={article.kind === "standard"}
+      />
 
       {article.tags.length > 0 && (
         <div className="mt-8 flex flex-wrap gap-2">
@@ -202,7 +211,7 @@ async function ArticleBody({ slug }: { slug: string }) {
             <Link
               key={t.id}
               href={`/tag/${t.slug}`}
-              className="rounded-full border border-line px-3 py-1 text-xs text-ink-400 hover:border-grape/50 hover:text-grape"
+              className="ticket border border-line bg-haze px-4 py-1.5 text-xs font-medium text-ink-700 transition hover:text-grape"
             >
               #{t.name}
             </Link>
@@ -210,7 +219,11 @@ async function ArticleBody({ slug }: { slug: string }) {
         </div>
       )}
 
-      <div className="mt-8 border-y border-line py-4">
+      <div className="mt-8 flex flex-col gap-4 border-y border-line py-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Reactions are per-viewer (dynamic) — stream behind a boundary. */}
+        <Suspense fallback={<div className="h-9" />}>
+          <ReactionControl articleId={article.id} />
+        </Suspense>
         <ShareButtons url={url} title={article.title} />
       </div>
 
@@ -226,6 +239,7 @@ async function ArticleBody({ slug }: { slug: string }) {
       </Suspense>
 
       {/* Dynamic, per-request comments stream in behind their own boundary. */}
+      <CommentRealtime articleId={article.id} />
       <Suspense fallback={<p className="mt-12 text-sm text-ink-400">Loading discussion…</p>}>
         <CommentSection articleId={article.id} />
       </Suspense>
@@ -277,8 +291,8 @@ async function RelatedArticles({
   if (related.length === 0) return null;
   return (
     <section className="mt-14">
-      <h2 className="mb-5 flex items-center gap-2.5 font-display text-2xl font-bold text-ink">
-        <span className="inline-block h-5 w-1.5 rounded-full bg-[image:var(--brand-gradient)]" />
+      <h2 className="section-title mb-5 flex items-center gap-2.5 text-ink">
+        <span className="reel-accent" aria-hidden />
         Keep reading
       </h2>
       <div className="grid gap-5 sm:grid-cols-3">
@@ -287,21 +301,5 @@ async function RelatedArticles({
         ))}
       </div>
     </section>
-  );
-}
-
-function ArticleSkeleton() {
-  return (
-    <div className="animate-pulse">
-      <div className="h-6 w-24 rounded-full bg-cloud" />
-      <div className="mt-4 h-10 w-3/4 rounded bg-cloud" />
-      <div className="mt-3 h-5 w-1/2 rounded bg-cloud" />
-      <div className="mt-6 aspect-[16/9] rounded-2xl bg-cloud" />
-      <div className="mt-6 space-y-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-4 w-full rounded bg-cloud" />
-        ))}
-      </div>
-    </div>
   );
 }

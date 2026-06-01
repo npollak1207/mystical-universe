@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getArticlesByTag } from "@/lib/queries";
+import { getArticlesByTag, getTagBySlug } from "@/lib/queries";
 import { ArticleCard } from "@/components/article-card";
 import { Pager } from "@/components/pager";
+import { FollowControl } from "@/components/follow-control";
 
 const PAGE_SIZE = 12;
 
@@ -34,15 +35,27 @@ export default function TagPage({
 }
 
 async function TagView({ slug, page }: { slug: string; page: number }) {
-  const rows = await getArticlesByTag(slug, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE);
+  const [tag, rows] = await Promise.all([
+    getTagBySlug(slug),
+    getArticlesByTag(slug, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
+  ]);
   const hasNext = rows.length > PAGE_SIZE;
   const articles = rows.slice(0, PAGE_SIZE);
 
   return (
     <>
-      <header className="border-b border-line pb-6">
-        <p className="kicker text-grape">Tag</p>
-        <h1 className="mt-1 font-display text-3xl font-bold text-ink sm:text-4xl">#{slug}</h1>
+      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="kicker text-grape">Tag</p>
+          <h1 className="page-title mt-1 text-ink">
+            #{tag?.name ?? slug}
+          </h1>
+        </div>
+        {tag && (
+          <Suspense fallback={null}>
+            <FollowControl targetType="tag" targetId={tag.id} />
+          </Suspense>
+        )}
       </header>
 
       {articles.length === 0 ? (

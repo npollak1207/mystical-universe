@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Search" };
 export default function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; sort?: string }>;
 }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -23,14 +23,33 @@ export default function SearchPage({
             <CategoryFilter selected={category ?? ""} />
           ))}
         </Suspense>
+        <Suspense fallback={null}>
+          {searchParams.then(({ sort }) => (
+            <SortFilter selected={sort ?? "relevance"} />
+          ))}
+        </Suspense>
       </form>
 
       <Suspense fallback={<p className="text-ink-400">Searching…</p>}>
-        {searchParams.then(({ q, category }) => (
-          <Results query={q ?? ""} categorySlug={category ?? ""} />
+        {searchParams.then(({ q, category, sort }) => (
+          <Results query={q ?? ""} categorySlug={category ?? ""} sort={sort === "new" ? "new" : "relevance"} />
         ))}
       </Suspense>
     </div>
+  );
+}
+
+function SortFilter({ selected }: { selected: string }) {
+  return (
+    <select
+      name="sort"
+      defaultValue={selected}
+      aria-label="Sort results"
+      className="rounded-2xl border border-line bg-white px-4 py-4 text-ink focus:border-grape focus:outline-none sm:w-44"
+    >
+      <option value="relevance">Most relevant</option>
+      <option value="new">Newest first</option>
+    </select>
   );
 }
 
@@ -65,12 +84,21 @@ async function CategoryFilter({ selected }: { selected: string }) {
   );
 }
 
-async function Results({ query, categorySlug }: { query: string; categorySlug: string }) {
+async function Results({
+  query,
+  categorySlug,
+  sort,
+}: {
+  query: string;
+  categorySlug: string;
+  sort: "relevance" | "new";
+}) {
   if (!query.trim()) {
     return <p className="text-ink-400">Search reviews, theories, and explainers.</p>;
   }
   const articles = await searchArticles(query, {
     categorySlug: categorySlug || undefined,
+    sort,
   });
   if (articles.length === 0) {
     return <p className="text-ink-400">No results for “{query}”. Try another title or keyword.</p>;

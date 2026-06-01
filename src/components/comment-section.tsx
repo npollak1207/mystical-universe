@@ -77,6 +77,7 @@ export async function CommentSection({ articleId }: { articleId: string }) {
         articleId={articleId}
         viewerId={profile?.id ?? null}
         viewerIsAdmin={profile?.role === "admin"}
+        viewerIsStaff={profile?.role === "admin" || profile?.role === "author"}
         canReply={Boolean(profile)}
       />
     </section>

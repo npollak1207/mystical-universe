@@ -10,17 +10,24 @@ import {
 } from "@/lib/queries";
 import { ArticleCard, FeatureCard } from "@/components/article-card";
 import { LatestVideos } from "@/components/latest-videos";
+import { CountdownLeader } from "@/components/countdown-leader";
+import { TiltCard } from "@/components/tilt-card";
 import type { ArticleWithRelations } from "@/lib/database.types";
 
 export default function HomePage() {
   return (
     <div>
-      <section className="spotlight border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
-          <p className="kicker text-grape">Movies · TV · The Unexplained</p>
-          <h1 className="mt-3 max-w-4xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-ink sm:text-6xl">
+      <section className="spotlight cinema-hero border-b border-line">
+        <div className="relative z-10 mx-auto max-w-6xl px-4 py-16 sm:py-20">
+          <span className="marquee-badge">
+            <span className="bulbs" aria-hidden>
+              <i /><i /><i />
+            </span>
+            Now Showing
+          </span>
+          <h1 className="hero-title mt-5 max-w-4xl text-ink">
             Every theory, every frame, every{" "}
-            <span className="brand-text">mystery on screen.</span>
+            <span className="brand-text ink-underline">mystery on screen.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-ink-700">
             Reviews, explainers, and deep dives on the movies and shows everyone&apos;s
@@ -87,7 +94,9 @@ async function FeaturedRail() {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <FeatureCard article={hero} />
+        <TiltCard>
+          <FeatureCard article={hero} />
+        </TiltCard>
       </div>
       <div className="grid gap-4">
         {rest.slice(0, 2).map((a) => (
@@ -155,7 +164,7 @@ async function CollectionsRail() {
   if (collections.length === 0) return null;
   return (
     <>
-      <SectionHeading title="Collections" href={null} />
+      <SectionHeading title="Collections" href="/collections" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {collections.slice(0, 6).map((c) => (
           <Link
@@ -218,8 +227,8 @@ async function CategoryRail({ slug, name }: { slug: string; name: string }) {
 function SectionHeading({ title, href }: { title: string; href: string | null }) {
   return (
     <div className="mb-5 mt-14 flex items-end justify-between border-b border-line pb-2 first:mt-0">
-      <h2 className="flex items-center gap-2.5 font-display text-2xl font-bold text-ink">
-        <span className="inline-block h-5 w-1.5 rounded-full bg-[image:var(--brand-gradient)]" />
+      <h2 className="section-title flex items-center gap-2.5 text-ink">
+        <span className="reel-accent" aria-hidden />
         {title}
       </h2>
       {href && (
@@ -245,7 +254,7 @@ function EmptyState() {
 }
 
 function FeatureSkeleton() {
-  return <div className="h-[420px] animate-pulse rounded-2xl bg-cloud" />;
+  return <CountdownLeader className="h-[420px] w-full" />;
 }
 
 function GridSkeleton() {
