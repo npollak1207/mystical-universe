@@ -1,0 +1,10 @@
+import { LoginForm } from "@/components/auth-forms";
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  return <LoginForm next={next && next.startsWith("/") ? next : "/"} />;
+}

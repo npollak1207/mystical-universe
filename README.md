@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# The Mystical Universe
 
-## Getting Started
+A ScreenRant-style editorial site for the [**The Mystical Universe**](https://www.youtube.com/@themysticaluniverse9493) YouTube channel — long-form features, explainers, and deep dives, with a built-in CMS and YouTube import.
 
-First, run the development server:
+Built with **Next.js 16** (App Router, Cache Components) and **Supabase** (Postgres, Auth, Storage).
 
+## Features
+
+- **Public magazine site** — featured rail, latest grid, category rails, article reader, category/tag/author pages, search. Cached content with instant client navigation.
+- **Reader accounts** — sign up, comment (threaded), and bookmark/save articles.
+- **Studio CMS** — authors/admins write Markdown articles, set hero images, feature on the homepage, publish/unpublish.
+- **YouTube import** — pull recent uploads from the channel's public RSS feed into draft articles (title, description, thumbnail, embedded player). **No API key required.**
+- **Roles & RLS** — `reader` / `author` / `admin`, enforced by Postgres Row Level Security.
+
+## Architecture
+
+| Concern | Where |
+| --- | --- |
+| DB schema + RLS | `supabase/migrations/0001_init.sql` |
+| Supabase clients | `src/lib/supabase/{server,browser,proxy}.ts` |
+| Session refresh + route gating | `src/proxy.ts` (Next 16 "Proxy" = middleware) |
+| Authorization (DAL) | `src/lib/dal.ts` |
+| Cached content reads | `src/lib/queries.ts` (`use cache` + `cacheTag`) |
+| Mutations | `src/lib/actions/*` (Server Actions) |
+| YouTube RSS import | `src/lib/youtube.ts` |
+
+## Setup
+
+### 1. Create a Supabase project
+At [supabase.com](https://supabase.com) → New project. Then **Project Settings → API** and copy:
+- Project URL
+- `anon` public key
+- `service_role` key (keep secret)
+
+### 2. Configure env
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
+# fill in the values from step 1
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Run the database migration
+Open the Supabase **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, and run it. (Or `supabase db push` if you use the CLI.) This creates all tables, RLS policies, the auto-profile trigger, and the `media` storage bucket.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Seed sample content (optional)
+```bash
+npm run seed
+```
+Creates four categories, a demo admin (`admin@mysticaluniverse.test` / `ChangeMe!2026`), and a few sample articles. **Change that password** after first login.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 5. Run it
+```bash
+npm install
+npm run dev
+```
+Open <http://localhost:3000>.
 
-## Learn More
+### 6. Import your videos
+Log in as an admin → **Studio → Import from YouTube** → paste your channel ID (starts with `UC`, find it at [youtube.com/account_advanced](https://www.youtube.com/account_advanced)). Drafts appear under **My articles** to edit and publish.
 
-To learn more about Next.js, take a look at the following resources:
+## Roles
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+New signups are `reader`. Promote someone to `author` or `admin` in the Supabase dashboard:
+```sql
+update public.profiles set role = 'admin' where username = 'their_username';
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Notes on this Next.js
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This project targets a build of Next.js 16 with **Cache Components** enabled (`cacheComponents: true`). Public content uses the `use cache` directive with tag-based revalidation, and key routes export `unstable_instant` for validated instant navigation. Middleware is configured as `src/proxy.ts` (the Next 16 rename).

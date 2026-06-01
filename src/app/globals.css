@@ -1,26 +1,288 @@
 @import "tailwindcss";
 
+/* =====================================================================
+   The Mystical Universe — bright, neon-pop editorial theme
+   Palette pulled from the channel logo: midnight-navy ink with an
+   electric cyan → purple → magenta → gold accent spectrum.
+   ===================================================================== */
+@theme {
+  /* Surfaces (light) */
+  --color-paper: #ffffff;   /* page + cards */
+  --color-haze: #f5f6fc;    /* alternating sections / subtle panels */
+  --color-cloud: #eceef7;   /* image placeholders / skeletons / hovers */
+  --color-line: #e6e8f3;    /* hairline borders */
+
+  /* Ink (text) — the deep navy from the logo backdrop */
+  --color-ink: #0c0e26;     /* headings */
+  --color-ink-700: #2b2e4a; /* body copy */
+  --color-ink-400: #6c7090; /* meta / muted */
+
+  /* Neon accent spectrum (contrast-tuned for white backgrounds) */
+  --color-cyan: #06adc9;
+  --color-grape: #6d3cf5;
+  --color-magenta: #e6197f;
+  --color-gold: #e89400;
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  /* The signature throughline — used on the top marquee, wordmark underline,
+     hero flourishes and hover edges. Cyan → purple → magenta → gold. */
+  --brand-gradient: linear-gradient(
+    90deg,
+    #06adc9 0%,
+    #6d3cf5 34%,
+    #e6197f 67%,
+    #e89400 100%
+  );
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Thin festival-marquee bar that runs across the very top of the page. */
+.brand-bar {
+  height: 4px;
+  background: var(--brand-gradient);
+}
+
+/* Gradient text — for the wordmark and hero accents. */
+.brand-text {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Hero spotlight: soft neon glows on a light field, echoing the logo. */
+.spotlight {
+  background:
+    radial-gradient(60ch 36ch at 8% -10%, rgba(109, 60, 245, 0.12), transparent 60%),
+    radial-gradient(50ch 32ch at 100% 0%, rgba(230, 25, 127, 0.10), transparent 55%),
+    radial-gradient(46ch 30ch at 50% 120%, rgba(6, 173, 201, 0.10), transparent 60%),
+    var(--color-paper);
+}
+
+/* Card: clean white panel that lights up with a neon edge + glow on hover. */
+.card {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 0 rgba(12, 14, 38, 0.04),
+    0 18px 40px -16px rgba(109, 60, 245, 0.35),
+    0 0 0 1.5px rgba(109, 60, 245, 0.35);
+}
+
+/* Neon pill button (primary CTA). */
+.btn-neon {
+  background: var(--brand-gradient);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 9999px;
+  box-shadow: 0 8px 22px -10px rgba(109, 60, 245, 0.7);
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+.btn-neon:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.btn-neon:disabled { opacity: 0.6; filter: none; transform: none; }
+
+/* Eyebrow / kicker label. */
+.kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* Article prose styling for rendered markdown. */
+.prose-article {
+  line-height: 1.8;
+  color: var(--color-ink-700);
+  font-size: 1.075rem;
+}
+.prose-article h2 {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  margin: 2.25rem 0 0.75rem;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+}
+.prose-article h3 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 1.6rem 0 0.5rem;
+  color: var(--color-ink);
+}
+.prose-article p { margin: 0 0 1.2rem; }
+.prose-article a {
+  color: var(--color-grape);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  font-weight: 500;
+}
+.prose-article a:hover { color: var(--color-magenta); }
+.prose-article ul { list-style: disc; padding-left: 1.4rem; margin: 0 0 1.2rem; }
+.prose-article ol { list-style: decimal; padding-left: 1.4rem; margin: 0 0 1.2rem; }
+.prose-article li { margin: 0.3rem 0; }
+.prose-article blockquote {
+  border-left: 4px solid var(--color-magenta);
+  padding: 0.25rem 0 0.25rem 1.1rem;
+  margin: 1.5rem 0;
+  color: var(--color-ink);
+  font-size: 1.2rem;
+  font-style: italic;
+}
+.prose-article code {
+  background: rgba(109, 60, 245, 0.1);
+  color: var(--color-grape);
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+.prose-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1.5rem 0;
+  border: 1px solid var(--color-line);
+}
+
+::selection {
+  background: rgba(230, 25, 127, 0.22);
+}
+
+/* Accessibility: a visible keyboard focus ring on all interactive elements. */
+:focus-visible {
+  outline: 2px solid var(--color-grape);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Respect reduced-motion preferences — disable hover lifts, scales, drifts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card:hover { transform: none; }
+}
+
+/* Skip-to-content link, visible only when focused. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: var(--color-ink);
+  color: #fff;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 0;
+}
+
+/* Listicle: number each H2 entry with a neon counter. */
+.prose-list {
+  counter-reset: entry;
+}
+.prose-list h2 {
+  counter-increment: entry;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.prose-list h2::before {
+  content: counter(entry);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--brand-gradient);
+  border-radius: 0.6rem;
+  padding: 0.1rem 0.6rem;
+  line-height: 1.4;
+}
+
+/* Spoiler: blurred until hovered, clicked, or focused. */
+.spoiler {
+  background: var(--color-ink);
+  color: transparent;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.spoiler:hover,
+.spoiler:focus,
+.spoiler:active {
+  color: #fff;
+}
+
+/* Reading-progress bar (top of viewport on article pages). */
+.read-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  z-index: 60;
+  background: var(--brand-gradient);
+  transition: width 0.1s linear;
+}
+
+/* ===== Dark mode — override the surface/ink tokens; accents stay vivid. ===== */
+html.dark {
+  color-scheme: dark;
+  --color-paper: #0b0d1c;
+  --color-haze: #12152b;
+  --color-cloud: #1c2040;
+  --color-line: #272c4d;
+  --color-ink: #eef0ff;
+  --color-ink-700: #c3c7e6;
+  --color-ink-400: #8a90ba;
+  --color-cyan: #2fd4ee;
+  --color-grape: #9a7bff;
+  --color-magenta: #ff4fa3;
+  --color-gold: #ffb43d;
+}
+html.dark body {
+  background:
+    radial-gradient(60ch 36ch at 8% -10%, rgba(154, 123, 255, 0.16), transparent 60%),
+    radial-gradient(50ch 32ch at 100% 0%, rgba(255, 79, 163, 0.12), transparent 55%),
+    var(--color-paper);
+}
+html.dark .spotlight {
+  background:
+    radial-gradient(60ch 36ch at 8% -10%, rgba(154, 123, 255, 0.18), transparent 60%),
+    radial-gradient(50ch 32ch at 100% 0%, rgba(255, 79, 163, 0.14), transparent 55%),
+    radial-gradient(46ch 30ch at 50% 120%, rgba(47, 212, 238, 0.12), transparent 60%),
+    var(--color-paper);
 }
