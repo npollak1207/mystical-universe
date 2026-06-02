@@ -15,11 +15,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           height={40}
           className="h-10 w-10 rounded-xl object-cover ring-1 ring-line"
         />
-        <span className="font-display text-xl font-bold text-ink">
+        <span className="font-display text-xl font-bold text-snow">
           The Mystical <span className="brand-text">Universe</span>
         </span>
       </Link>
-      <div className="w-full max-w-md rounded-3xl border border-line bg-paper p-8 shadow-[0_24px_60px_-24px_rgba(109,60,245,0.25)]">
+      <div className="w-full max-w-md rounded-3xl border border-line bg-panel p-8 shadow-[0_24px_60px_-24px_rgba(109,60,245,0.25)]">
         {children}
       </div>
     </div>

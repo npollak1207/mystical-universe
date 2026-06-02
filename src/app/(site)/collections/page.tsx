@@ -13,10 +13,10 @@ export default function CollectionsPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <header className="border-b border-line pb-6">
-        <p className="kicker text-grape">Browse</p>
-        <h1 className="page-title mt-1 text-ink">Collections</h1>
+        <p className="kicker text-accent-bright">Browse</p>
+        <h1 className="page-title mt-1 text-snow">Collections</h1>
       </header>
-      <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-2xl bg-cloud" />}>
+      <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-2xl bg-faint" />}>
         <CollectionsGrid />
       </Suspense>
     </div>
@@ -26,7 +26,7 @@ export default function CollectionsPage() {
 async function CollectionsGrid() {
   const collections = await getCollections();
   if (collections.length === 0) {
-    return <p className="mt-10 text-center text-ink-400">No collections yet.</p>;
+    return <p className="mt-10 text-center text-muted">No collections yet.</p>;
   }
   return (
     <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -47,7 +47,7 @@ async function CollectionsGrid() {
           ) : (
             <div className="absolute inset-0 bg-[image:var(--brand-gradient)] opacity-90" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-night via-night/40 to-transparent" />
           <div className="relative p-4">
             <p className="kicker text-white/80">Collection</p>
             <p className="font-display text-xl font-bold text-white">{c.name}</p>

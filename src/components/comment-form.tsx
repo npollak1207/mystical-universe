@@ -37,9 +37,9 @@ export function CommentForm({
         required
         maxLength={4000}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-line bg-white p-3 text-sm text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none"
+        className="w-full rounded-xl border border-line bg-panel2 p-3 text-sm text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none"
       />
-      {state?.error && <p className="mt-1 text-sm text-magenta">{state.error}</p>}
+      {state?.error && <p className="mt-1 text-sm text-accent-bright">{state.error}</p>}
       <div className="mt-2 flex justify-end">
         <button
           type="submit"

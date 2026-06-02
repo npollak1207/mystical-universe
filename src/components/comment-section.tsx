@@ -57,15 +57,15 @@ export async function CommentSection({ articleId }: { articleId: string }) {
 
   return (
     <section className="mt-12 border-t border-line pt-8">
-      <h2 className="font-display text-xl font-bold text-ink">
-        Discussion <span className="text-ink-400">({rows.length})</span>
+      <h2 className="font-display text-xl font-bold text-snow">
+        Discussion <span className="text-muted">({rows.length})</span>
       </h2>
 
       {profile ? (
         <CommentForm articleId={articleId} />
       ) : (
-        <p className="mt-4 rounded-xl border border-line bg-haze p-4 text-sm text-ink-400">
-          <Link href="/login" className="text-grape underline">
+        <p className="mt-4 rounded-xl border border-line bg-panel p-4 text-sm text-muted">
+          <Link href="/login" className="text-accent-bright underline">
             Log in
           </Link>{" "}
           to join the discussion.

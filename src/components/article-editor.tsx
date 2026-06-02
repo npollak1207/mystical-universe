@@ -7,8 +7,8 @@ import { markdownToHtml } from "@/components/markdown";
 import type { Article, Category, Collection, TitleEntity, ArticleKind } from "@/lib/database.types";
 
 const input =
-  "w-full rounded-xl border border-line bg-white px-4 py-2.5 text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none";
-const label = "mb-1 block text-sm font-medium text-ink-700";
+  "w-full rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
+const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 
 async function uploadToMedia(file: File): Promise<{ url?: string; error?: string }> {
   const supabase = createSupabaseBrowserClient();
@@ -114,14 +114,14 @@ export function ArticleEditor({
   }
 
   const toolBtn =
-    "rounded-md px-2 py-1 text-sm font-medium text-ink-700 transition hover:bg-grape/10 hover:text-grape";
+    "rounded-md px-2 py-1 text-sm font-medium text-[#cdcdd4] transition hover:bg-accent/10 hover:text-accent-bright";
 
   return (
     <form action={formAction} className="space-y-5">
       <div>
         <label className={label} htmlFor="title">Title</label>
         <input id="title" name="title" defaultValue={article?.title ?? ""} required className={input} />
-        {state?.fieldErrors?.title && <p className="mt-1 text-xs text-magenta">{state.fieldErrors.title[0]}</p>}
+        {state?.fieldErrors?.title && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.title[0]}</p>}
       </div>
 
       <div>
@@ -159,13 +159,13 @@ export function ArticleEditor({
       </div>
 
       {kind === "review" && (
-        <fieldset className="space-y-4 rounded-2xl border border-line bg-haze p-4">
-          <legend className="px-2 text-sm font-semibold text-grape">Review details</legend>
+        <fieldset className="space-y-4 rounded-2xl border border-line bg-panel p-4">
+          <legend className="px-2 text-sm font-semibold text-accent-bright">Review details</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className={label} htmlFor="reviewScore">Score (0–10)</label>
               <input id="reviewScore" name="reviewScore" type="number" min="0" max="10" step="0.1" defaultValue={article?.review_score ?? ""} className={input} />
-              {state?.fieldErrors?.reviewScore && <p className="mt-1 text-xs text-magenta">{state.fieldErrors.reviewScore[0]}</p>}
+              {state?.fieldErrors?.reviewScore && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.reviewScore[0]}</p>}
             </div>
             <div>
               <label className={label} htmlFor="whereToWatch">Where to watch</label>
@@ -208,7 +208,7 @@ export function ArticleEditor({
                 type="button"
                 onClick={() => heroFileRef.current?.click()}
                 disabled={uploadingHero}
-                className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium text-ink-700 transition hover:border-grape/50 hover:text-grape disabled:opacity-60"
+                className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright disabled:opacity-60"
               >
                 {uploadingHero ? "Uploading…" : "Upload"}
               </button>
@@ -229,13 +229,13 @@ export function ArticleEditor({
             Body{kind === "list" ? " — use ## for each entry (auto-numbered + TOC)" : ""}
           </label>
           <div className="flex gap-1 rounded-lg border border-line p-0.5 text-sm">
-            <button type="button" onClick={() => setTab("write")} className={`rounded-md px-3 py-1 font-medium ${tab === "write" ? "bg-grape/10 text-grape" : "text-ink-400"}`}>Write</button>
-            <button type="button" onClick={() => setTab("preview")} className={`rounded-md px-3 py-1 font-medium ${tab === "preview" ? "bg-grape/10 text-grape" : "text-ink-400"}`}>Preview</button>
+            <button type="button" onClick={() => setTab("write")} className={`rounded-md px-3 py-1 font-medium ${tab === "write" ? "bg-accent/10 text-accent-bright" : "text-muted"}`}>Write</button>
+            <button type="button" onClick={() => setTab("preview")} className={`rounded-md px-3 py-1 font-medium ${tab === "preview" ? "bg-accent/10 text-accent-bright" : "text-muted"}`}>Preview</button>
           </div>
         </div>
 
         {tab === "write" && (
-          <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border border-b-0 border-line bg-haze px-2 py-1.5">
+          <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border border-b-0 border-line bg-panel px-2 py-1.5">
             <button type="button" className={toolBtn} onClick={() => wrap("**", "**", "bold")}><strong>B</strong></button>
             <button type="button" className={toolBtn} onClick={() => wrap("*", "*", "italic")}><em>I</em></button>
             <span className="mx-1 h-4 w-px bg-line" />
@@ -267,24 +267,24 @@ export function ArticleEditor({
           <>
             <textarea name="body" value={body} readOnly hidden />
             <div
-              className="prose-article min-h-[18rem] max-w-none rounded-xl border border-line bg-white p-4"
+              className="prose-article min-h-[18rem] max-w-none rounded-xl border border-line bg-panel2 p-4"
               dangerouslySetInnerHTML={{ __html: markdownToHtml(body) || "<p style='color:#6c7090'>Nothing to preview yet.</p>" }}
             />
           </>
         )}
 
-        <p className="mt-1.5 text-xs text-ink-400">
+        <p className="mt-1.5 text-xs text-muted">
           {words.toLocaleString()} words · ~{minutes} min read
-          {uploadError && <span className="ml-2 text-magenta">Upload failed: {uploadError}</span>}
+          {uploadError && <span className="ml-2 text-accent-bright">Upload failed: {uploadError}</span>}
         </p>
       </div>
 
       {collections.length > 0 && (
         <div>
           <span className={label}>Collections</span>
-          <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-haze p-3">
+          <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-panel p-3">
             {collections.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm text-ink-700">
+              <label key={c.id} className="flex items-center gap-2 text-sm text-[#cdcdd4]">
                 <input type="checkbox" name="collectionIds" value={c.id} defaultChecked={assignedCollectionIds.includes(c.id)} className="h-4 w-4 accent-grape" />
                 {c.name}
               </label>
@@ -293,15 +293,15 @@ export function ArticleEditor({
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-sm text-ink-700">
+      <label className="flex items-center gap-2 text-sm text-[#cdcdd4]">
         <input type="checkbox" name="featured" defaultChecked={article?.featured ?? false} className="h-4 w-4 accent-grape" />
         Feature on the homepage
       </label>
 
-      {state?.error && <p className="text-sm text-magenta">{state.error}</p>}
+      {state?.error && <p className="text-sm text-accent-bright">{state.error}</p>}
 
       <div className="flex gap-3 border-t border-line pt-5">
-        <button type="submit" name="status" value="draft" disabled={pending} className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-ink-700 hover:border-grape/50 hover:text-grape disabled:opacity-60">
+        <button type="submit" name="status" value="draft" disabled={pending} className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright disabled:opacity-60">
           Save draft
         </button>
         <button type="submit" name="status" value="published" disabled={pending} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-60">

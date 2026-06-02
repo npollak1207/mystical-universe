@@ -1,27 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Space_Grotesk, Limelight } from "next/font/google";
+import { Archivo, Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { JsonLd } from "@/components/json-ld";
-import { FilmFilters } from "@/components/film-filters";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, YOUTUBE_URL } from "@/lib/site";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+// Bold-graphic display face for headlines, kickers & section labels.
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800", "900"],
+});
+// Clean, highly legible body face.
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
-// Art-Deco theatre-marquee face for eyebrows, badges & flourishes.
-const limelight = Limelight({
-  variable: "--font-limelight",
-  subsets: ["latin"],
-  weight: "400",
-});
 
 export const metadata: Metadata = {
   title: {
-    default: "The Mystical Universe — Movies, TV & the Unexplained On Screen",
+    default: "The Mystical Universe — Movies & TV, Reviewed",
     template: "%s · The Mystical Universe",
   },
   description: SITE_DESCRIPTION,
@@ -34,7 +29,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: SITE_NAME,
     url: SITE_URL,
-    title: "The Mystical Universe — Movies, TV & the Unexplained On Screen",
+    title: "The Mystical Universe — Movies & TV, Reviewed",
     description: SITE_DESCRIPTION,
   },
   twitter: {
@@ -52,18 +47,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${limelight.variable} h-full antialiased`}
+      className={`${archivo.variable} ${inter.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        {/* Apply the saved theme before paint to avoid a flash. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})()",
-          }}
-        />
-        {/* SVG filter defs powering the hand-drawn "boiling" ink outlines. */}
-        <FilmFilters />
         <JsonLd
           data={{
             "@context": "https://schema.org",

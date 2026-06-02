@@ -13,8 +13,8 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-ink">Edit profile</h1>
-        <Link href={`/author/${profile.username}`} className="text-sm font-medium text-grape hover:text-magenta">
+        <h1 className="font-display text-2xl font-bold text-snow">Edit profile</h1>
+        <Link href={`/author/${profile.username}`} className="text-sm font-medium text-accent-bright hover:text-accent-bright">
           View public profile →
         </Link>
       </div>

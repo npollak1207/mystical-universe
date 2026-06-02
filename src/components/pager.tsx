@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const btn =
-  "rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-700 transition hover:border-grape/50 hover:text-grape";
+  "rounded-full border border-line px-4 py-2 text-sm font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright";
 
 export function Pager({
   basePath,
@@ -22,7 +22,7 @@ export function Pager({
       ) : (
         <span />
       )}
-      <span className="text-sm text-ink-400">Page {page}</span>
+      <span className="text-sm text-muted">Page {page}</span>
       {hasNext ? (
         <Link href={`${basePath}?page=${page + 1}`} className={btn}>
           Older →

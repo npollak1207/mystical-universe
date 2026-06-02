@@ -9,16 +9,16 @@ export const SITE_URL = (
 export const SITE_NAME = "The Mystical Universe";
 
 export const SITE_DESCRIPTION =
-  "Reviews, explainers, theories, and deep dives on movies, TV, and the unexplained — the companion site to The Mystical Universe on YouTube.";
+  "Reviews, rankings, explainers, and deep dives on the movies and TV worth watching — the companion site to The Mystical Universe on YouTube.";
 
 export const YOUTUBE_URL = "https://www.youtube.com/@themysticaluniverse9493";
 
 /** Brand palette (kept in sync with globals.css) for use in generated images. */
 export const BRAND = {
-  ink: "#0c0e26",
-  paper: "#ffffff",
-  cyan: "#06adc9",
-  grape: "#6d3cf5",
-  magenta: "#e6197f",
-  gold: "#e89400",
+  ink: "#08080a",
+  paper: "#f5f4f7",
+  cyan: "#8b5cf6",
+  grape: "#8b5cf6",
+  magenta: "#a78bfa",
+  gold: "#ffb43d",
 } as const;

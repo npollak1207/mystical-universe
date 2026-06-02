@@ -16,8 +16,9 @@ import { CommentRealtime } from "@/components/comment-realtime";
 import { ReactionControl } from "@/components/reaction-control";
 import { JsonLd } from "@/components/json-ld";
 import { ReadingProgress } from "@/components/reading-progress";
-import { ClapperboardSkeleton } from "@/components/countdown-leader";
-import { VerdictBox, ScoreBadge } from "@/components/review";
+import { VerdictBox } from "@/components/review";
+import { Avatar } from "@/components/avatar";
+import { SectionHeader } from "@/components/ui/section-header";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
 export async function generateMetadata({
@@ -52,14 +53,25 @@ export async function generateMetadata({
 
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10">
+    <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       {/* Cached article shell — renders instantly from cache on navigation. */}
-      <Suspense fallback={<ClapperboardSkeleton />}>
+      <Suspense fallback={<ReaderSkeleton />}>
         {params.then(({ slug }) => (
           <ArticleBody slug={slug} />
         ))}
       </Suspense>
     </article>
+  );
+}
+
+function ReaderSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="leader h-5 w-40 rounded" />
+      <div className="leader h-12 w-full rounded" />
+      <div className="leader h-12 w-3/4 rounded" />
+      <div className="leader mt-4 aspect-[16/9] w-full rounded-2xl" />
+    </div>
   );
 }
 
@@ -124,53 +136,44 @@ async function ArticleBody({ slug }: { slug: string }) {
       />
 
       <header>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {article.category && (
-            <Link
-              href={`/category/${article.category.slug}`}
-              className="rounded-full px-2.5 py-0.5 font-medium"
-              style={{
-                color: article.category.accent_color,
-                backgroundColor: `${article.category.accent_color}1a`,
-              }}
-            >
-              {article.category.name}
-            </Link>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="kicker">
+            {article.kind === "review" ? "Review" : article.kind === "list" ? "Ranked" : "Feature"}
+            {article.category && (
+              <>
+                {" · "}
+                <Link href={`/category/${article.category.slug}`} className="hover:text-accent">
+                  {article.category.name}
+                </Link>
+              </>
+            )}
+          </p>
           {article.linkedTitle && (
             <Link
               href={`/title/${article.linkedTitle.slug}`}
-              className="rounded-full bg-grape/10 px-2.5 py-0.5 font-medium text-grape transition hover:bg-grape/20"
+              className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent-bright transition hover:text-accent"
             >
               {article.linkedTitle.name}
             </Link>
           )}
-          {article.kind === "review" && <span className="kicker text-magenta">Review</span>}
-          <span className="text-ink-400">{article.reading_minutes} min read</span>
-          {article.kind === "review" && article.review_score != null && (
-            <ScoreBadge score={article.review_score} size="sm" />
-          )}
         </div>
 
-        <h1 className="page-title mt-3 text-ink">
+        <h1 className="mt-3 font-display text-[2rem] font-black leading-[1.04] tracking-[-0.025em] text-snow sm:text-[2.7rem]">
           {article.title}
         </h1>
-        {article.dek && <p className="mt-3 text-lg text-ink-400">{article.dek}</p>}
+        {article.dek && <p className="mt-4 text-xl leading-relaxed text-[#cdcdd4]">{article.dek}</p>}
 
-        <div className="mt-5 flex items-center justify-between border-y border-line py-3">
+        <div className="mt-6 flex items-center justify-between border-b border-line pb-5">
           <Link href={`/author/${article.author.username}`} className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-grape/10 text-grape">
-              {article.author.display_name.charAt(0).toUpperCase()}
-            </span>
+            <Avatar name={article.author.display_name} src={article.author.avatar_url} size={42} />
             <span>
-              <span className="block text-sm font-medium text-ink">
+              <span className="block font-display text-sm font-bold text-snow">
                 {article.author.display_name}
               </span>
-              {article.published_at && (
-                <span className="block text-xs text-ink-400">
-                  {format(new Date(article.published_at), "MMMM d, yyyy")}
-                </span>
-              )}
+              <span className="block text-xs text-muted">
+                {article.published_at && `${format(new Date(article.published_at), "MMMM d, yyyy")} · `}
+                {article.reading_minutes} min read
+              </span>
             </span>
           </Link>
           <BookmarkControl articleId={article.id} />
@@ -178,17 +181,15 @@ async function ArticleBody({ slug }: { slug: string }) {
       </header>
 
       {article.hero_image_url && !article.youtube_video_id && (
-        <div className="letterbox my-6">
-          <div className="relative aspect-[16/9] overflow-hidden rounded-md">
-            <Image
-              src={article.hero_image_url}
-              alt={article.title}
-              fill
-              sizes="(max-width: 768px) 100vw, 768px"
-              className="object-cover"
-              priority
-            />
-          </div>
+        <div className="relative my-7 aspect-[16/9] overflow-hidden rounded-2xl border border-line">
+          <Image
+            src={article.hero_image_url}
+            alt={article.title}
+            fill
+            sizes="(max-width: 768px) 100vw, 768px"
+            className="object-cover"
+            priority
+          />
         </div>
       )}
 
@@ -211,7 +212,7 @@ async function ArticleBody({ slug }: { slug: string }) {
             <Link
               key={t.id}
               href={`/tag/${t.slug}`}
-              className="ticket border border-line bg-haze px-4 py-1.5 text-xs font-medium text-ink-700 transition hover:text-grape"
+              className="rounded-full border border-line bg-panel px-3.5 py-1.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent-bright"
             >
               #{t.name}
             </Link>
@@ -240,7 +241,7 @@ async function ArticleBody({ slug }: { slug: string }) {
 
       {/* Dynamic, per-request comments stream in behind their own boundary. */}
       <CommentRealtime articleId={article.id} />
-      <Suspense fallback={<p className="mt-12 text-sm text-ink-400">Loading discussion…</p>}>
+      <Suspense fallback={<p className="mt-12 text-sm text-muted">Loading discussion…</p>}>
         <CommentSection articleId={article.id} />
       </Suspense>
     </>
@@ -257,8 +258,8 @@ async function AdjacentNav({ publishedAt }: { publishedAt: string }) {
           href={`/article/${prev.slug}`}
           className="card group flex flex-col gap-1 p-4 sm:items-start"
         >
-          <span className="kicker text-ink-400">← Previous</span>
-          <span className="font-display font-semibold text-ink transition group-hover:text-grape">
+          <span className="kicker">← Previous</span>
+          <span className="font-display font-bold text-snow transition group-hover:text-accent-bright">
             {prev.title}
           </span>
         </Link>
@@ -270,8 +271,8 @@ async function AdjacentNav({ publishedAt }: { publishedAt: string }) {
           href={`/article/${next.slug}`}
           className="card group flex flex-col gap-1 p-4 sm:items-end sm:text-right"
         >
-          <span className="kicker text-ink-400">Next →</span>
-          <span className="font-display font-semibold text-ink transition group-hover:text-grape">
+          <span className="kicker">Next →</span>
+          <span className="font-display font-bold text-snow transition group-hover:text-accent-bright">
             {next.title}
           </span>
         </Link>
@@ -291,10 +292,7 @@ async function RelatedArticles({
   if (related.length === 0) return null;
   return (
     <section className="mt-14">
-      <h2 className="section-title mb-5 flex items-center gap-2.5 text-ink">
-        <span className="reel-accent" aria-hidden />
-        Keep reading
-      </h2>
+      <SectionHeader title="Keep reading" className="mt-0" />
       <div className="grid gap-5 sm:grid-cols-3">
         {related.map((a) => (
           <ArticleCard key={a.id} article={a} />

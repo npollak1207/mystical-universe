@@ -7,7 +7,7 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image() {
   return renderOgImage({
-    title: "Every theory, every frame, every mystery on screen.",
-    eyebrow: "Movies · TV · Unexplained",
+    title: "The movies and shows worth watching.",
+    eyebrow: "Reviews · Rankings · Deep dives",
   });
 }

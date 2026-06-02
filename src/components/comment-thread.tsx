@@ -45,7 +45,7 @@ export function CommentThread({
   }, [comments, sort]);
 
   if (comments.length === 0) {
-    return <p className="mt-8 text-sm text-ink-400">Be the first to share your thoughts.</p>;
+    return <p className="mt-8 text-sm text-muted">Be the first to share your thoughts.</p>;
   }
 
   return (
@@ -57,7 +57,7 @@ export function CommentThread({
             type="button"
             onClick={() => setSort(s)}
             className={`rounded-full px-3 py-1 font-medium transition ${
-              sort === s ? "bg-grape/10 text-grape" : "text-ink-400 hover:text-grape"
+              sort === s ? "bg-accent/10 text-accent-bright" : "text-muted hover:text-accent-bright"
             }`}
           >
             {s === "top" ? "Top" : "Newest"}
@@ -85,13 +85,13 @@ export function CommentThread({
 function CommentBody({ body }: { body: string }) {
   const parts = body.split(/(@[a-z0-9_]{3,30})/g);
   return (
-    <p className="mt-1 whitespace-pre-wrap text-sm text-ink-700">
+    <p className="mt-1 whitespace-pre-wrap text-sm text-[#cdcdd4]">
       {parts.map((part, i) =>
         /^@[a-z0-9_]{3,30}$/.test(part) ? (
           <Link
             key={i}
             href={`/author/${part.slice(1)}`}
-            className="font-medium text-grape hover:text-magenta"
+            className="font-medium text-accent-bright hover:text-accent-bright"
           >
             {part}
           </Link>
@@ -117,11 +117,11 @@ function EditForm({ comment, onDone }: { comment: CommentWithAuthor; onDone: () 
         required
         maxLength={4000}
         defaultValue={comment.body}
-        className="w-full rounded-xl border border-line bg-white p-3 text-sm text-ink focus:border-grape focus:outline-none"
+        className="w-full rounded-xl border border-line bg-panel2 p-3 text-sm text-snow focus:border-accent focus:outline-none"
       />
-      {state?.error && <p className="mt-1 text-sm text-magenta">{state.error}</p>}
+      {state?.error && <p className="mt-1 text-sm text-accent-bright">{state.error}</p>}
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={onDone} className="text-xs font-medium text-ink-400 hover:text-ink">
+        <button type="button" onClick={onDone} className="text-xs font-medium text-muted hover:text-snow">
           Cancel
         </button>
         <button type="submit" disabled={pending} className="btn-neon px-3 py-1.5 text-xs disabled:opacity-60">
@@ -141,7 +141,7 @@ function ReportForm({ commentId, onDone }: { commentId: string; onDone: () => vo
   useEffect(() => {
     if (state && !state.error) setSent(true);
   }, [state]);
-  if (sent) return <p className="mt-2 text-xs text-ink-400">Thanks — our team will take a look.</p>;
+  if (sent) return <p className="mt-2 text-xs text-muted">Thanks — our team will take a look.</p>;
   return (
     <form action={action} className="mt-2">
       <input type="hidden" name="commentId" value={commentId} />
@@ -149,13 +149,13 @@ function ReportForm({ commentId, onDone }: { commentId: string; onDone: () => vo
         name="reason"
         maxLength={500}
         placeholder="What's wrong with this comment?"
-        className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-grape focus:outline-none"
+        className="w-full rounded-lg border border-line bg-panel2 px-3 py-2 text-xs text-snow focus:border-accent focus:outline-none"
       />
       <div className="mt-1.5 flex justify-end gap-2">
-        <button type="button" onClick={onDone} className="text-xs font-medium text-ink-400 hover:text-ink">
+        <button type="button" onClick={onDone} className="text-xs font-medium text-muted hover:text-snow">
           Cancel
         </button>
-        <button type="submit" disabled={pending} className="text-xs font-semibold text-magenta disabled:opacity-60">
+        <button type="submit" disabled={pending} className="text-xs font-semibold text-accent-bright disabled:opacity-60">
           {pending ? "Sending…" : "Submit report"}
         </button>
       </div>
@@ -195,20 +195,20 @@ function CommentNode({
       <Avatar name={comment.author.display_name} src={comment.author.avatar_url} size={36} className="mt-1" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href={`/author/${comment.author.username}`} className="font-medium text-ink hover:text-grape">
+          <Link href={`/author/${comment.author.username}`} className="font-medium text-snow hover:text-accent-bright">
             {comment.author.display_name}
           </Link>
-          <span className="text-xs text-ink-400">
+          <span className="text-xs text-muted">
             <RelativeTime iso={comment.created_at} />
             {comment.edited && <span className="ml-1">(edited)</span>}
           </span>
           {comment.hidden && (
-            <span className="rounded bg-magenta/15 px-1.5 py-0.5 text-[10px] uppercase text-magenta">Hidden</span>
+            <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-bright">Hidden</span>
           )}
         </div>
 
         {concealed ? (
-          <p className="mt-1 text-sm italic text-ink-400">This comment was hidden by a moderator.</p>
+          <p className="mt-1 text-sm italic text-muted">This comment was hidden by a moderator.</p>
         ) : editing ? (
           <EditForm comment={comment} onDone={() => setEditing(false)} />
         ) : (
@@ -224,7 +224,7 @@ function CommentNode({
                 disabled={!viewerId}
                 aria-label="Upvote"
                 className={`flex items-center gap-1 text-xs font-medium transition ${
-                  comment.viewer_voted ? "text-grape" : "text-ink-400 hover:text-grape"
+                  comment.viewer_voted ? "text-accent-bright" : "text-muted hover:text-accent-bright"
                 } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <span aria-hidden>▲</span>
@@ -232,23 +232,23 @@ function CommentNode({
               </button>
             </form>
             {canReply && (
-              <button type="button" onClick={() => setReplying((r) => !r)} className="text-xs font-medium text-ink-400 transition hover:text-grape">
+              <button type="button" onClick={() => setReplying((r) => !r)} className="text-xs font-medium text-muted transition hover:text-accent-bright">
                 {replying ? "Cancel" : "Reply"}
               </button>
             )}
             {isOwner && (
-              <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-ink-400 transition hover:text-grape">
+              <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-muted transition hover:text-accent-bright">
                 Edit
               </button>
             )}
             {canDelete && (
               <form action={deleteComment}>
                 <input type="hidden" name="id" value={comment.id} />
-                <button className="text-xs text-ink-400 hover:text-magenta">Delete</button>
+                <button className="text-xs text-muted hover:text-accent-bright">Delete</button>
               </form>
             )}
             {viewerId && !isOwner && (
-              <button type="button" onClick={() => setReporting((r) => !r)} className="text-xs font-medium text-ink-400 transition hover:text-magenta">
+              <button type="button" onClick={() => setReporting((r) => !r)} className="text-xs font-medium text-muted transition hover:text-accent-bright">
                 Report
               </button>
             )}
@@ -257,12 +257,12 @@ function CommentNode({
                 <form action={setCommentHidden}>
                   <input type="hidden" name="id" value={comment.id} />
                   <input type="hidden" name="hidden" value={comment.hidden ? "false" : "true"} />
-                  <button className="text-xs font-medium text-gold hover:text-magenta">
+                  <button className="text-xs font-medium text-gold hover:text-accent-bright">
                     {comment.hidden ? "Unhide" : "Hide"}
                   </button>
                 </form>
                 {comment.hidden && (
-                  <button type="button" onClick={() => setShowHidden((s) => !s)} className="text-xs text-ink-400 hover:text-grape">
+                  <button type="button" onClick={() => setShowHidden((s) => !s)} className="text-xs text-muted hover:text-accent-bright">
                     {showHidden ? "Conceal" : "Peek"}
                   </button>
                 )}

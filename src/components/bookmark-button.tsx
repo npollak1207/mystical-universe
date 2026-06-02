@@ -41,7 +41,7 @@ export function BookmarkButton({
         "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition",
         bookmarked
           ? "border-gold/50 bg-gold/10 text-gold"
-          : "border-line text-ink-400 hover:border-grape/50 hover:text-grape",
+          : "border-line text-muted hover:border-accent/50 hover:text-accent-bright",
       )}
     >
       <span aria-hidden>{bookmarked ? "★" : "☆"}</span>

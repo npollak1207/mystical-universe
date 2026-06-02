@@ -32,8 +32,8 @@ export default async function EditArticlePage({
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-ink">Edit article</h1>
-        <span className="text-sm text-ink-400">{article.status}</span>
+        <h1 className="font-display text-2xl font-bold text-snow">Edit article</h1>
+        <span className="text-sm text-muted">{article.status}</span>
       </div>
       <ArticleEditor
         article={article}

@@ -7,8 +7,8 @@ import { Avatar } from "@/components/avatar";
 import type { Profile, ProfileLink } from "@/lib/database.types";
 
 const inputCls =
-  "w-full rounded-xl border border-line bg-white px-4 py-2.5 text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none";
-const labelCls = "mb-1 block text-sm font-medium text-ink-700";
+  "w-full rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
+const labelCls = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 
 async function uploadAvatar(file: File): Promise<{ url?: string; error?: string }> {
   const supabase = createSupabaseBrowserClient();
@@ -64,7 +64,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
               type="button"
               onClick={() => bannerRef.current?.click()}
               disabled={busy === "banner"}
-              className="rounded-full bg-paper/90 px-3 py-1.5 text-xs font-medium text-ink-700 hover:text-grape disabled:opacity-60"
+              className="rounded-full bg-panel/90 px-3 py-1.5 text-xs font-medium text-[#cdcdd4] hover:text-accent-bright disabled:opacity-60"
             >
               {busy === "banner" ? "Uploading…" : "Upload banner"}
             </button>
@@ -72,7 +72,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
               <button
                 type="button"
                 onClick={() => setBanner("")}
-                className="rounded-full bg-paper/90 px-3 py-1.5 text-xs font-medium text-ink-400 hover:text-magenta"
+                className="rounded-full bg-panel/90 px-3 py-1.5 text-xs font-medium text-muted hover:text-accent-bright"
               >
                 Remove
               </button>
@@ -91,7 +91,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             type="button"
             onClick={() => avatarRef.current?.click()}
             disabled={busy === "avatar"}
-            className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-700 hover:border-grape/50 hover:text-grape disabled:opacity-60"
+            className="rounded-full border border-line px-4 py-2 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright disabled:opacity-60"
           >
             {busy === "avatar" ? "Uploading…" : "Upload avatar"}
           </button>
@@ -99,7 +99,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             <button
               type="button"
               onClick={() => setAvatar("")}
-              className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-400 hover:border-magenta hover:text-magenta"
+              className="rounded-full border border-line px-4 py-2 text-sm font-medium text-muted hover:border-accent hover:text-accent-bright"
             >
               Remove
             </button>
@@ -107,20 +107,20 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
           <input ref={avatarRef} type="file" accept="image/*" hidden onChange={(e) => onFile(e, "avatar")} />
         </div>
       </div>
-      {uploadError && <p className="text-sm text-magenta">Upload failed: {uploadError}</p>}
+      {uploadError && <p className="text-sm text-accent-bright">Upload failed: {uploadError}</p>}
 
       <div>
         <label className={labelCls} htmlFor="displayName">Display name</label>
         <input id="displayName" name="displayName" defaultValue={profile.display_name} required className={inputCls} />
         {state?.fieldErrors?.displayName && (
-          <p className="mt-1 text-xs text-magenta">{state.fieldErrors.displayName[0]}</p>
+          <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.displayName[0]}</p>
         )}
       </div>
 
       <div>
         <label className={labelCls} htmlFor="bio">Bio</label>
         <textarea id="bio" name="bio" rows={3} maxLength={400} defaultValue={profile.bio ?? ""} className={inputCls} />
-        {state?.fieldErrors?.bio && <p className="mt-1 text-xs text-magenta">{state.fieldErrors.bio[0]}</p>}
+        {state?.fieldErrors?.bio && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.bio[0]}</p>}
       </div>
 
       <div>
@@ -145,7 +145,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
               <button
                 type="button"
                 onClick={() => setLinks((prev) => prev.filter((_, idx) => idx !== i))}
-                className="shrink-0 rounded-xl border border-line px-3 text-ink-400 hover:border-magenta hover:text-magenta"
+                className="shrink-0 rounded-xl border border-line px-3 text-muted hover:border-accent hover:text-accent-bright"
                 aria-label="Remove link"
               >
                 ✕
@@ -156,18 +156,18 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
         <button
           type="button"
           onClick={() => setLinks((prev) => [...prev, { label: "", url: "" }])}
-          className="mt-2 text-sm font-medium text-grape hover:text-magenta"
+          className="mt-2 text-sm font-medium text-accent-bright hover:text-accent-bright"
         >
           + Add link
         </button>
       </div>
 
-      {state?.error && <p className="text-sm text-magenta">{state.error}</p>}
+      {state?.error && <p className="text-sm text-accent-bright">{state.error}</p>}
       <div className="flex items-center gap-3 border-t border-line pt-5">
         <button type="submit" disabled={pending} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-60">
           {pending ? "Saving…" : "Save profile"}
         </button>
-        {state?.ok && <span className="text-sm font-medium text-grape">Saved ✓</span>}
+        {state?.ok && <span className="text-sm font-medium text-accent-bright">Saved ✓</span>}
       </div>
     </form>
   );

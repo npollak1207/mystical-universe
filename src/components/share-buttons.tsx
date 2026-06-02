@@ -24,7 +24,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-ink-400">Share</span>
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Share</span>
       {links.map((l) => (
         <a
           key={l.short}
@@ -32,7 +32,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={l.label}
-          className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink-700 transition hover:border-grape/50 hover:text-grape"
+          className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright"
         >
           {l.short}
         </a>
@@ -40,7 +40,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       <button
         type="button"
         onClick={copy}
-        className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink-700 transition hover:border-grape/50 hover:text-grape"
+        className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright"
       >
         {copied ? "Copied!" : "Copy link"}
       </button>

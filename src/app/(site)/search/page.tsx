@@ -30,7 +30,7 @@ export default function SearchPage({
         </Suspense>
       </form>
 
-      <Suspense fallback={<p className="text-ink-400">Searching…</p>}>
+      <Suspense fallback={<p className="text-muted">Searching…</p>}>
         {searchParams.then(({ q, category, sort }) => (
           <Results query={q ?? ""} categorySlug={category ?? ""} sort={sort === "new" ? "new" : "relevance"} />
         ))}
@@ -45,7 +45,7 @@ function SortFilter({ selected }: { selected: string }) {
       name="sort"
       defaultValue={selected}
       aria-label="Sort results"
-      className="rounded-2xl border border-line bg-white px-4 py-4 text-ink focus:border-grape focus:outline-none sm:w-44"
+      className="rounded-2xl border border-line bg-panel2 px-4 py-4 text-snow focus:border-accent focus:outline-none sm:w-44"
     >
       <option value="relevance">Most relevant</option>
       <option value="new">Newest first</option>
@@ -60,7 +60,7 @@ function SearchInput({ defaultValue }: { defaultValue: string }) {
       defaultValue={defaultValue}
       placeholder="Search movies, shows, theories…"
       autoFocus
-      className="w-full flex-1 rounded-2xl border border-line bg-white px-5 py-4 text-lg text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none"
+      className="w-full flex-1 rounded-2xl border border-line bg-panel2 px-5 py-4 text-lg text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none"
     />
   );
 }
@@ -72,7 +72,7 @@ async function CategoryFilter({ selected }: { selected: string }) {
     <select
       name="category"
       defaultValue={selected}
-      className="rounded-2xl border border-line bg-white px-4 py-4 text-ink focus:border-grape focus:outline-none sm:w-56"
+      className="rounded-2xl border border-line bg-panel2 px-4 py-4 text-snow focus:border-accent focus:outline-none sm:w-56"
     >
       <option value="">All categories</option>
       {categories.map((c) => (
@@ -94,18 +94,18 @@ async function Results({
   sort: "relevance" | "new";
 }) {
   if (!query.trim()) {
-    return <p className="text-ink-400">Search reviews, theories, and explainers.</p>;
+    return <p className="text-muted">Search reviews, theories, and explainers.</p>;
   }
   const articles = await searchArticles(query, {
     categorySlug: categorySlug || undefined,
     sort,
   });
   if (articles.length === 0) {
-    return <p className="text-ink-400">No results for “{query}”. Try another title or keyword.</p>;
+    return <p className="text-muted">No results for “{query}”. Try another title or keyword.</p>;
   }
   return (
     <>
-      <p className="mb-5 text-sm text-ink-400">
+      <p className="mb-5 text-sm text-muted">
         {articles.length} result{articles.length === 1 ? "" : "s"} for “{query}”
       </p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
