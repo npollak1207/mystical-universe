@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cacheLife } from "next/cache";
 import { XMLParser } from "fast-xml-parser";
 
 /**
@@ -59,4 +60,22 @@ export async function fetchChannelVideos(channelId: string): Promise<YoutubeVide
       url: `https://www.youtube.com/watch?v=${videoId}`,
     };
   });
+}
+
+/**
+ * Cached wrapper around {@link fetchChannelVideos} — returns the channel's
+ * recent videos (or an empty list if no channel is configured / the feed is
+ * unreachable). Safe to call from any Server Component; reads no cookies.
+ */
+export async function getRecentVideos(): Promise<YoutubeVideo[]> {
+  "use cache";
+  cacheLife("hours");
+
+  const channelId = process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID;
+  if (!channelId) return [];
+  try {
+    return await fetchChannelVideos(channelId);
+  } catch {
+    return [];
+  }
 }

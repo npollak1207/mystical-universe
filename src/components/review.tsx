@@ -2,10 +2,10 @@ import type { ArticleWithRelations } from "@/lib/database.types";
 
 /** Tiered accent for a 0–10 score. */
 function scoreColor(score: number): string {
-  if (score >= 8) return "var(--color-cyan)";
-  if (score >= 6) return "var(--color-grape)";
+  if (score >= 8) return "var(--color-accent)";
+  if (score >= 6) return "var(--color-accent-bright)";
   if (score >= 4) return "var(--color-gold)";
-  return "var(--color-magenta)";
+  return "#ff5470";
 }
 
 export function ScoreBadge({
@@ -40,19 +40,19 @@ export function VerdictBox({ article }: { article: ArticleWithRelations }) {
   if (!hasContent) return null;
 
   return (
-    <aside className="my-8 rounded-2xl border border-line bg-haze p-6">
-      <div className="flex items-start gap-4">
+    <aside className="my-8 rounded-2xl border border-line border-l-[3px] border-l-accent bg-panel p-6">
+      <div className="flex items-start gap-5">
         {article.review_score != null && <ScoreBadge score={article.review_score} size="lg" />}
         <div className="min-w-0">
-          <p className="kicker text-grape">Our verdict</p>
+          <p className="kicker">Our verdict</p>
           {article.review_verdict && (
-            <p className="mt-1 font-display text-lg font-semibold leading-snug text-ink">
+            <p className="mt-1 font-display text-lg font-bold leading-snug text-snow">
               {article.review_verdict}
             </p>
           )}
           {article.where_to_watch && (
-            <p className="mt-2 text-sm text-ink-400">
-              <span className="font-semibold text-ink-700">Where to watch:</span>{" "}
+            <p className="mt-2 text-sm text-muted">
+              <span className="font-semibold text-snow">Where to watch:</span>{" "}
               {article.where_to_watch}
             </p>
           )}
@@ -63,11 +63,11 @@ export function VerdictBox({ article }: { article: ArticleWithRelations }) {
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           {(article.pros?.length ?? 0) > 0 && (
             <div>
-              <p className="mb-1.5 text-sm font-semibold text-cyan">What works</p>
+              <p className="mb-1.5 text-sm font-bold text-accent-bright">What works</p>
               <ul className="space-y-1">
                 {article.pros!.map((pro, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-ink-700">
-                    <span aria-hidden className="text-cyan">+</span>
+                  <li key={i} className="flex gap-2 text-sm text-[#cdcdd4]">
+                    <span aria-hidden className="text-accent-bright">+</span>
                     {pro}
                   </li>
                 ))}
@@ -76,11 +76,11 @@ export function VerdictBox({ article }: { article: ArticleWithRelations }) {
           )}
           {(article.cons?.length ?? 0) > 0 && (
             <div>
-              <p className="mb-1.5 text-sm font-semibold text-magenta">What doesn&apos;t</p>
+              <p className="mb-1.5 text-sm font-bold text-[#ff5470]">What doesn&apos;t</p>
               <ul className="space-y-1">
                 {article.cons!.map((con, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-ink-700">
-                    <span aria-hidden className="text-magenta">−</span>
+                  <li key={i} className="flex gap-2 text-sm text-[#cdcdd4]">
+                    <span aria-hidden className="text-[#ff5470]">−</span>
                     {con}
                   </li>
                 ))}

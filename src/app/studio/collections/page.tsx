@@ -6,8 +6,8 @@ import { DeleteButton } from "@/components/delete-button";
 import type { Collection } from "@/lib/database.types";
 
 const input =
-  "w-full rounded-xl border border-line bg-white px-4 py-2.5 text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none";
-const label = "mb-1 block text-sm font-medium text-ink-700";
+  "w-full rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
+const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 
 export default async function CollectionsStudio({
   searchParams,
@@ -21,10 +21,10 @@ export default async function CollectionsStudio({
 
   return (
     <div>
-      <h1 className="mb-6 font-display text-2xl font-bold text-ink">Collections</h1>
+      <h1 className="mb-6 font-display text-2xl font-bold text-snow">Collections</h1>
 
-      <form action={saveCollection} className="space-y-4 rounded-2xl border border-line bg-haze p-5">
-        <p className="font-display font-semibold text-ink">
+      <form action={saveCollection} className="space-y-4 rounded-2xl border border-line bg-panel p-5">
+        <p className="font-display font-semibold text-snow">
           {editing ? "Edit collection" : "Create a collection"}
         </p>
         {editing && <input type="hidden" name="id" value={editing.id} />}
@@ -51,7 +51,7 @@ export default async function CollectionsStudio({
             {editing ? "Save changes" : "Create collection"}
           </button>
           {editing && (
-            <Link href="/studio/collections" className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-ink-700 hover:border-grape/50 hover:text-grape">
+            <Link href="/studio/collections" className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright">
               Cancel
             </Link>
           )}
@@ -65,12 +65,12 @@ export default async function CollectionsStudio({
 
 function CollectionList({ collections }: { collections: Collection[] }) {
   if (collections.length === 0) {
-    return <p className="mt-8 text-sm text-ink-400">No collections yet. Create one above.</p>;
+    return <p className="mt-8 text-sm text-muted">No collections yet. Create one above.</p>;
   }
   return (
     <div className="mt-8 overflow-hidden rounded-2xl border border-line">
       <table className="w-full text-left text-sm">
-        <thead className="bg-haze text-xs uppercase tracking-wider text-ink-400">
+        <thead className="bg-panel text-xs uppercase tracking-wider text-muted">
           <tr>
             <th className="px-4 py-3">Name</th>
             <th className="px-4 py-3">Order</th>
@@ -79,14 +79,14 @@ function CollectionList({ collections }: { collections: Collection[] }) {
         </thead>
         <tbody className="divide-y divide-line">
           {collections.map((c) => (
-            <tr key={c.id} className="hover:bg-haze">
+            <tr key={c.id} className="hover:bg-panel">
               <td className="px-4 py-3">
-                <Link href={`/collection/${c.slug}`} className="font-medium text-ink hover:text-grape">{c.name}</Link>
+                <Link href={`/collection/${c.slug}`} className="font-medium text-snow hover:text-accent-bright">{c.name}</Link>
               </td>
-              <td className="px-4 py-3 text-ink-400">{c.sort_order}</td>
+              <td className="px-4 py-3 text-muted">{c.sort_order}</td>
               <td className="px-4 py-3">
                 <div className="flex items-center justify-end gap-3">
-                  <Link href={`/studio/collections?id=${c.id}`} className="text-grape hover:text-magenta">Edit</Link>
+                  <Link href={`/studio/collections?id=${c.id}`} className="text-accent-bright hover:text-accent-bright">Edit</Link>
                   <DeleteButton action={deleteCollection} id={c.id} message={`Delete "${c.name}"?`} />
                 </div>
               </td>

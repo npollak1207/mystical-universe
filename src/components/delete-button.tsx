@@ -5,7 +5,7 @@ export function DeleteButton({
   action,
   id,
   message = "Delete this? This can’t be undone.",
-  className = "text-ink-400 hover:text-magenta",
+  className = "text-muted hover:text-accent-bright",
   label = "Delete",
 }: {
   action: (formData: FormData) => void | Promise<void>;

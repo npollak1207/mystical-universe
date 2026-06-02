@@ -1,53 +1,52 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   The Mystical Universe — bright, neon-pop editorial theme
-   Palette pulled from the channel logo: midnight-navy ink with an
-   electric cyan → purple → magenta → gold accent spectrum.
+   The Mystical Universe — "Marquee" design system
+   Cinematic + bold-graphic. A near-black, poster-forward base with a
+   single Cosmic Violet accent; oversized Archivo display type on a clean
+   Inter body. Posters and thumbnails provide the colour — the chrome
+   stays out of their way.
+
+   NOTE: legacy token names from the previous neon theme (ink / paper /
+   grape / magenta / cyan / gold …) are remapped onto the new palette so
+   not-yet-rebuilt pages adopt the new look and keep compiling. They are
+   removed in the final polish pass once every component is migrated.
    ===================================================================== */
 @theme {
-  /* Surfaces (light) */
-  --color-paper: #ffffff;   /* page + cards */
-  --color-haze: #f5f6fc;    /* alternating sections / subtle panels */
-  --color-cloud: #eceef7;   /* image placeholders / skeletons / hovers */
-  --color-line: #e6e8f3;    /* hairline borders */
+  /* ---- New canonical surfaces ---- */
+  --color-night: #08080a;   /* page background */
+  --color-panel: #141418;   /* cards / raised surfaces */
+  --color-panel2: #1c1c22;  /* nested surfaces / inputs */
+  --color-line: #2a2a30;    /* hairline borders */
+  --color-snow: #f5f4f7;    /* primary text */
+  --color-muted: #9a9aa4;   /* meta / secondary text */
+  --color-faint: #26262e;   /* skeletons / placeholders */
 
-  /* Ink (text) — the deep navy from the logo backdrop */
-  --color-ink: #0c0e26;     /* headings */
-  --color-ink-700: #2b2e4a; /* body copy */
-  --color-ink-400: #585c7d; /* meta / muted — darkened to clear WCAG AA on white/haze */
+  /* ---- The single accent: Cosmic Violet ---- */
+  --color-accent: #8b5cf6;
+  --color-accent-bright: #a78bfa;
+  --color-accent-soft: rgba(139, 92, 246, 0.15);
+  --color-gold: #ffb43d;    /* reserved sparingly (ratings / awards flourishes) */
 
-  /* Neon accent spectrum (contrast-tuned for white backgrounds) */
-  --color-cyan: #06adc9;
-  --color-grape: #6d3cf5;
-  --color-magenta: #e6197f;
-  --color-gold: #e89400;
-
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* ---- Type ---- */
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  /* Art-Deco theatre-marquee face for eyebrows, badges & flourishes. */
-  --font-marquee: var(--font-limelight), var(--font-space-grotesk), ui-sans-serif, sans-serif;
 }
 
 :root {
-  --background: var(--color-paper);
-  --foreground: var(--color-ink);
-  /* Squash-and-stretch easing — the bounce of classic character animation. */
+  --background: #08080a;
+  --foreground: #f5f4f7;
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  /* The signature throughline — used on the top marquee, wordmark underline,
-     hero flourishes and hover edges. Cyan → purple → magenta → gold. */
-  --brand-gradient: linear-gradient(
-    90deg,
-    #06adc9 0%,
-    #6d3cf5 34%,
-    #e6197f 67%,
-    #e89400 100%
-  );
+  /* A restrained violet gradient — used only where a gradient still helps
+     (image fallbacks, the reading-progress bar, list counters). */
+  --brand-gradient: linear-gradient(120deg, #8b5cf6 0%, #6d3cf5 60%, #3a0ca3 100%);
 }
 
+/* Always dark; the palette lives at :root so a stray light preference can't
+   leave the page unstyled. */
 html {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
@@ -58,191 +57,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Perforated film-strip bar across the very top of the page: the neon
-   spectrum shows through the "frames", with sprocket-hole rows top & bottom. */
-.brand-bar {
-  height: 16px;
-  background: var(--brand-gradient);
-  position: relative;
-}
-.brand-bar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(90deg, #07081a 0 7px, transparent 7px 17px) top / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, #07081a 0 7px, transparent 7px 17px) bottom / 100% 4px no-repeat;
-  pointer-events: none;
-}
-
-/* Gradient text — for the wordmark and hero accents. */
-.brand-text {
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Hero spotlight: soft neon glows on a light field, echoing the logo. */
-.spotlight {
-  background:
-    radial-gradient(60ch 36ch at 8% -10%, rgba(109, 60, 245, 0.12), transparent 60%),
-    radial-gradient(50ch 32ch at 100% 0%, rgba(230, 25, 127, 0.10), transparent 55%),
-    radial-gradient(46ch 30ch at 50% 120%, rgba(6, 173, 201, 0.10), transparent 60%),
-    var(--color-paper);
-}
-
-/* Card: clean white panel that lights up with a neon edge + glow on hover. */
-.card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-line);
-  border-radius: 1rem;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
-.card {
-  transition: transform 0.3s var(--ease-bounce), box-shadow 0.25s ease, border-color 0.25s ease;
-}
-.card:hover {
-  /* A touch of rotation + scale: like a hand-placed animation cel popping up. */
-  transform: translateY(-4px) scale(1.012) rotate(-0.35deg);
-  border-color: transparent;
-  box-shadow:
-    0 1px 0 0 rgba(12, 14, 38, 0.04),
-    0 18px 40px -16px rgba(109, 60, 245, 0.35),
-    0 0 0 1.5px rgba(109, 60, 245, 0.35);
-}
-
-/* Neon pill button (primary CTA). */
-.btn-neon {
-  background: var(--brand-gradient);
-  color: #fff;
-  font-weight: 600;
-  border-radius: 9999px;
-  box-shadow: 0 8px 22px -10px rgba(109, 60, 245, 0.7);
-  transition: filter 0.2s ease, transform 0.2s ease;
-}
-.btn-neon { transition: filter 0.2s ease, transform 0.2s var(--ease-bounce); }
-.btn-neon:hover { filter: brightness(1.07); transform: translateY(-1px) scale(1.04); }
-.btn-neon:active { transform: translateY(0) scale(0.97); }
-.btn-neon:disabled { opacity: 0.6; filter: none; transform: none; }
-
-/* Eyebrow / kicker label — clean grotesk for legibility. The Art-Deco
-   marquee face is reserved for true "marquee moments" (.marquee-badge,
-   the ticker, countdown leader) so it stays special and readable. */
-.kicker {
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-/* ===== Type scale — one consistent ramp for headings across all pages. ===== */
-.hero-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.03;
-  font-size: clamp(2.4rem, 6vw, 3.9rem);
-}
-.page-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
-}
-.section-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  font-size: clamp(1.35rem, 2.5vw, 1.6rem);
-}
-
-/* Article prose styling for rendered markdown. */
-.prose-article {
-  line-height: 1.8;
-  color: var(--color-ink-700);
-  font-size: 1.075rem;
-}
-/* Anchor jumps (TOC) shouldn't tuck headings under the sticky header. */
-.prose-article :is(h2, h3) { scroll-margin-top: 6rem; }
-/* Calmer opening: a touch more air before the first paragraph. */
-.prose-article > p:first-of-type { margin-top: 0.25rem; }
-.prose-article h2 {
-  font-family: var(--font-display);
-  font-size: 1.7rem;
-  font-weight: 700;
-  margin: 2.25rem 0 0.75rem;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.prose-article h3 {
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 600;
-  margin: 1.6rem 0 0.5rem;
-  color: var(--color-ink);
-}
-.prose-article p { margin: 0 0 1.2rem; }
-.prose-article a {
-  color: var(--color-grape);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 2px;
-  font-weight: 500;
-}
-.prose-article a:hover { color: var(--color-magenta); }
-.prose-article ul { list-style: disc; padding-left: 1.4rem; margin: 0 0 1.2rem; }
-.prose-article ol { list-style: decimal; padding-left: 1.4rem; margin: 0 0 1.2rem; }
-.prose-article li { margin: 0.3rem 0; }
-.prose-article blockquote {
-  border-left: 4px solid var(--color-magenta);
-  padding: 0.25rem 0 0.25rem 1.1rem;
-  margin: 1.5rem 0;
-  color: var(--color-ink);
-  font-size: 1.2rem;
-  font-style: italic;
-}
-.prose-article code {
-  background: rgba(109, 60, 245, 0.1);
-  color: var(--color-grape);
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.88em;
-}
-.prose-article img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 0.75rem;
-  margin: 1.5rem 0;
-  border: 1px solid var(--color-line);
-}
-
 ::selection {
-  background: rgba(230, 25, 127, 0.22);
+  background: var(--color-accent-soft);
 }
 
-/* Accessibility: a visible keyboard focus ring on all interactive elements. */
 :focus-visible {
-  outline: 2px solid var(--color-grape);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-/* Respect reduced-motion preferences — disable hover lifts, scales, drifts. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-  .card:hover { transform: none; }
 }
 
 /* Skip-to-content link, visible only when focused. */
@@ -252,20 +74,183 @@ body {
   top: -3rem;
   z-index: 100;
   border-radius: 0 0 0.5rem 0.5rem;
-  background: var(--color-ink);
+  background: var(--color-accent);
   color: #fff;
   padding: 0.6rem 1rem;
-  font-weight: 600;
+  font-weight: 700;
   transition: top 0.15s ease;
 }
-.skip-link:focus {
-  top: 0;
+.skip-link:focus { top: 0; }
+
+/* =====================================================================
+   Type scale — one Archivo ramp for headings everywhere.
+   ===================================================================== */
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+}
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.04;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+}
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
 }
 
-/* Listicle: number each H2 entry with a neon counter. */
-.prose-list {
-  counter-reset: entry;
+/* Eyebrow / kicker label. */
+.kicker {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-accent-bright);
 }
+
+/* Gradient/accent wordmark text. */
+.brand-text {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Section-header accent bar (the bold-graphic colour block). */
+.reel-accent {
+  display: inline-block;
+  width: 0.85rem;
+  height: 1.7rem;
+  border-radius: 3px;
+  background: var(--color-accent);
+}
+
+/* =====================================================================
+   Surfaces & controls
+   ===================================================================== */
+.card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.card:hover {
+  transform: translateY(-4px);
+  border-color: transparent;
+  box-shadow:
+    0 18px 40px -18px rgba(0, 0, 0, 0.85),
+    0 0 0 1px var(--color-accent);
+}
+
+/* Primary button (legacy class name retained; new solid-violet look). */
+.btn-neon {
+  background: var(--color-accent);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border-radius: 0.7rem;
+  box-shadow: 0 10px 30px -12px var(--color-accent);
+  transition: background 0.18s ease, transform 0.18s var(--ease-bounce);
+}
+.btn-neon:hover { background: var(--color-accent-bright); transform: translateY(-1px); }
+.btn-neon:active { transform: translateY(0) scale(0.98); }
+.btn-neon:disabled { opacity: 0.55; transform: none; }
+
+/* Hero wash — near-black with a soft violet glow (no starfield/grain). */
+.spotlight {
+  background:
+    radial-gradient(60ch 38ch at 12% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(50ch 32ch at 100% 0%, rgba(139, 92, 246, 0.1), transparent 55%),
+    var(--color-night);
+}
+
+/* Reading-progress bar (article pages). */
+.read-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  z-index: 60;
+  background: var(--color-accent);
+  transition: width 0.1s linear;
+}
+
+/* =====================================================================
+   Article prose
+   ===================================================================== */
+.prose-article {
+  line-height: 1.85;
+  color: #d4d4db;
+  font-size: 1.08rem;
+}
+.prose-article :is(h2, h3) { scroll-margin-top: 6rem; }
+.prose-article > p:first-of-type { margin-top: 0.25rem; }
+.prose-article h2 {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 800;
+  margin: 2.1rem 0 0.7rem;
+  color: var(--color-snow);
+  letter-spacing: -0.015em;
+}
+.prose-article h3 {
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 700;
+  margin: 1.6rem 0 0.5rem;
+  color: var(--color-snow);
+}
+.prose-article p { margin: 0 0 1.3rem; }
+.prose-article a {
+  color: var(--color-accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  font-weight: 500;
+}
+.prose-article a:hover { color: var(--color-accent); }
+.prose-article ul { list-style: disc; padding-left: 1.4rem; margin: 0 0 1.3rem; }
+.prose-article ol { list-style: decimal; padding-left: 1.4rem; margin: 0 0 1.3rem; }
+.prose-article li { margin: 0.3rem 0; }
+.prose-article blockquote {
+  border-left: 3px solid var(--color-accent);
+  padding: 0.3rem 0 0.3rem 1.3rem;
+  margin: 1.8rem 0;
+  color: var(--color-snow);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.4;
+}
+.prose-article code {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-bright);
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+.prose-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1.6rem 0;
+  border: 1px solid var(--color-line);
+}
+
+/* Listicle: number each H2 entry. */
+.prose-list { counter-reset: entry; }
 .prose-list h2 {
   counter-increment: entry;
   display: flex;
@@ -274,499 +259,73 @@ body {
 }
 .prose-list h2::before {
   content: counter(entry);
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 800;
   color: #fff;
-  background: var(--brand-gradient);
-  border-radius: 0.6rem;
+  background: var(--color-accent);
+  border-radius: 0.5rem;
   padding: 0.1rem 0.6rem;
   line-height: 1.4;
 }
 
-/* Spoiler: blurred until hovered, clicked, or focused. */
+/* Spoiler: blurred until hovered/focused. */
 .spoiler {
-  background: var(--color-ink);
+  background: var(--color-panel2);
   color: transparent;
   border-radius: 0.25rem;
   cursor: pointer;
   transition: color 0.15s ease;
 }
-.spoiler:hover,
-.spoiler:focus,
-.spoiler:active {
-  color: #fff;
-}
+.spoiler:hover, .spoiler:focus, .spoiler:active { color: var(--color-snow); }
 
-/* Reading-progress bar (top of viewport on article pages). */
-.read-progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 3px;
-  width: 0;
-  z-index: 60;
-  background: var(--brand-gradient);
-  transition: width 0.1s linear;
-}
-
-/* ===== Dark mode — override the surface/ink tokens; accents stay vivid. ===== */
-html.dark {
-  color-scheme: dark;
-  --color-paper: #0b0d1c;
-  --color-haze: #12152b;
-  --color-cloud: #1c2040;
-  --color-line: #272c4d;
-  --color-ink: #eef0ff;
-  --color-ink-700: #c3c7e6;
-  --color-ink-400: #8a90ba;
-  --color-cyan: #2fd4ee;
-  --color-grape: #9a7bff;
-  --color-magenta: #ff4fa3;
-  --color-gold: #ffb43d;
-}
-html.dark body {
-  background:
-    radial-gradient(60ch 36ch at 8% -10%, rgba(154, 123, 255, 0.16), transparent 60%),
-    radial-gradient(50ch 32ch at 100% 0%, rgba(255, 79, 163, 0.12), transparent 55%),
-    var(--color-paper);
-}
-html.dark .spotlight {
-  background:
-    radial-gradient(60ch 36ch at 8% -10%, rgba(154, 123, 255, 0.18), transparent 60%),
-    radial-gradient(50ch 32ch at 100% 0%, rgba(255, 79, 163, 0.14), transparent 55%),
-    radial-gradient(46ch 30ch at 50% 120%, rgba(47, 212, 238, 0.12), transparent 60%),
-    var(--color-paper);
-}
-
-/* =====================================================================
-   CINEMA × HAND-DRAWN ANIMATION LAYER
-   Film grain, perforated dividers, marquee deco, halftone, projector
-   beams, and the boiling-ink outline of classic cel animation.
-   ===================================================================== */
-
-/* ---- Film-stock / animation-paper grain over the whole page ---------- */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  pointer-events: none;
-  opacity: 0.05;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-html.dark body::after { mix-blend-mode: screen; opacity: 0.07; }
-
-/* ---- Perforated film-strip divider (sections / above the footer) ----- */
-/* Slimmer, more restrained film strip: navy stock with quiet sprocket rows
-   and just a whisper of the neon spectrum in the frames. */
-.film-divider {
-  height: 30px;
-  background:
-    repeating-linear-gradient(90deg, rgba(238, 240, 255, 0.65) 0 9px, transparent 9px 24px) top / 100% 6px no-repeat,
-    repeating-linear-gradient(90deg, rgba(238, 240, 255, 0.65) 0 9px, transparent 9px 24px) bottom / 100% 6px no-repeat,
-    linear-gradient(90deg, rgba(7, 8, 26, 0.78), rgba(7, 8, 26, 0.78)),
-    repeating-linear-gradient(
-      90deg,
-      var(--color-grape) 0 14.28%,
-      var(--color-magenta) 14.28% 28.56%,
-      var(--color-cyan) 28.56% 42.84%,
-      var(--color-gold) 42.84% 57.12%,
-      var(--color-grape) 57.12% 71.4%,
-      var(--color-magenta) 71.4% 85.68%,
-      var(--color-cyan) 85.68% 100%
-    ),
-    #07081a;
-}
-
-/* ---- Theatre-marquee badge ("NOW SHOWING") with chasing bulbs -------- */
-.marquee-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: var(--font-marquee);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 0.8rem;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 2px solid var(--color-ink);
-  border-radius: 0.6rem;
-  padding: 0.35rem 0.85rem;
-  box-shadow: 4px 4px 0 0 var(--color-grape);
-}
-
-/* Row of blinking marquee bulbs — usable as a heading accent. */
-.bulbs {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-}
-.bulbs i {
-  width: 9px;
-  height: 9px;
-  border-radius: 9999px;
-  background: var(--color-gold);
-  box-shadow: 0 0 7px 0 currentColor;
-  color: var(--color-gold);
-  animation: bulb-blink 1.4s steps(2, jump-none) infinite;
-}
-.bulbs i:nth-child(2) { background: var(--color-magenta); color: var(--color-magenta); animation-delay: 0.18s; }
-.bulbs i:nth-child(3) { background: var(--color-cyan); color: var(--color-cyan); animation-delay: 0.36s; }
-@keyframes bulb-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-/* ---- Halftone dots + projector beam (hero & dark panels) ------------- */
-.halftone {
-  background-image: radial-gradient(rgba(109, 60, 245, 0.16) 1.4px, transparent 1.5px);
-  background-size: 14px 14px;
-}
-.cinema-hero { position: relative; overflow: hidden; }
-.cinema-hero::before {
-  /* Halftone wash, lower-right. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(230, 25, 127, 0.12) 1.4px, transparent 1.5px);
-  background-size: 16px 16px;
-  -webkit-mask-image: linear-gradient(135deg, transparent 45%, #000 100%);
-  mask-image: linear-gradient(135deg, transparent 45%, #000 100%);
-  pointer-events: none;
-}
-.cinema-hero::after {
-  /* Projector light beam sweeping from the top-left. */
-  content: "";
-  position: absolute;
-  top: -10%;
-  left: -5%;
-  width: 60%;
-  height: 130%;
-  background: linear-gradient(105deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%);
-  transform: rotate(-8deg);
-  filter: blur(6px);
-  opacity: 0.5;
-  pointer-events: none;
-}
-html.dark .cinema-hero::after { mix-blend-mode: screen; opacity: 0.18; }
-
-/* ---- Hand-drawn "boiling" ink outline (the classic 3-frame jitter) --- */
-.sketch { position: relative; }
-.sketch::after {
-  /* Drawn just inside the edge so a parent `overflow:hidden` never clips the
-     displaced (boiling) line. Reads as a hand-inked frame within the card. */
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border: 2.5px solid var(--color-ink);
-  border-radius: 0.7rem;
-  opacity: 0;
-  filter: url(#boil-0);
-  transition: opacity 0.18s ease;
-  pointer-events: none;
-}
-.sketch:hover::after {
-  opacity: 0.9;
-  animation: ink-boil 0.4s steps(1, jump-none) infinite;
-}
-@keyframes ink-boil {
-  0% { filter: url(#boil-0); }
-  33% { filter: url(#boil-1); }
-  66% { filter: url(#boil-2); }
-  100% { filter: url(#boil-0); }
-}
-
-/* A persistent boiling outline for hero/featured flourishes. */
-.sketch-always::after { opacity: 0.9; animation: ink-boil 0.45s steps(1, jump-none) infinite; }
-
-/* ---- Hand-inked wavy underline for headline accents ------------------
-   Drawn as a pseudo-element so it composes with gradient-clipped text
-   (`.brand-text`) without overriding that element's own background. */
-.ink-underline {
-  position: relative;
-}
-.ink-underline::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -0.16em;
-  height: 0.42em;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='14' viewBox='0 0 80 14'%3E%3Cpath d='M2 8 C 14 2, 26 12, 40 7 S 66 2, 78 8' fill='none' stroke='%23e6197f' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: repeat-x;
-  background-position: 0 100%;
-  background-size: 80px 100%;
-  pointer-events: none;
-}
-
-/* ---- Section-heading accent: a tiny vertical film strip -------------- */
-.reel-accent {
-  display: inline-block;
-  width: 0.7rem;
-  height: 1.5rem;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(0deg, #07081a 0 3px, transparent 3px 7px) left / 3px 100% no-repeat,
-    repeating-linear-gradient(0deg, #07081a 0 3px, transparent 3px 7px) right / 3px 100% no-repeat,
-    var(--brand-gradient);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sketch:hover::after,
-  .sketch-always::after,
-  .bulbs i { animation: none !important; }
-}
-
-/* =====================================================================
-   PUSH 2 — Marquee ticker, countdown leaders, ticket stubs, cinematic
-   reader, and film-cut motion.
-   ===================================================================== */
-
-/* ---- "Now Playing" scrolling marquee ticker -------------------------- */
-.ticker {
-  overflow: hidden;
-  background: #07081a;
-  border-bottom: 1px solid var(--color-line);
-}
-.ticker-track {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  will-change: transform;
-  animation: ticker-scroll 45s linear infinite;
-}
-.ticker:hover .ticker-track { animation-play-state: paused; }
-@keyframes ticker-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-.ticker-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.5rem 1.25rem;
-  font-family: var(--font-marquee);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.78rem;
-  color: #eef0ff;
-}
-.ticker-item::before {
-  content: "●";
-  font-size: 0.5rem;
-  color: var(--color-gold);
-}
-.ticker-item:hover { color: var(--color-gold); }
-
-/* ---- Countdown-leader loader (the film "3·2·1" circle) --------------- */
-.leader {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #07081a;
-  color: #fff;
-  border-radius: 1rem;
-  border: 1px solid var(--color-line);
-}
-.leader::before {
-  /* Crosshair registration lines. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(#fff, #fff) center / 100% 1.5px no-repeat,
-    linear-gradient(#fff, #fff) center / 1.5px 100% no-repeat;
-  opacity: 0.35;
-}
-.leader::after {
-  /* Sweeping projector hand. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0.22), transparent 22%);
-  animation: leader-sweep 1.6s linear infinite;
-}
-.leader-ring {
-  position: absolute;
-  width: 64%;
-  aspect-ratio: 1;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-radius: 9999px;
-}
-.leader-nums { position: relative; display: grid; }
-.leader-num {
-  grid-area: 1 / 1;
-  font-family: var(--font-marquee);
-  font-size: clamp(2.2rem, 7vw, 4.5rem);
-  line-height: 1;
-  opacity: 0;
-  animation: leader-flash 1.8s steps(1, jump-none) infinite;
-}
-.leader-num:nth-child(1) { animation-delay: 0s; }
-.leader-num:nth-child(2) { animation-delay: 0.6s; }
-.leader-num:nth-child(3) { animation-delay: 1.2s; }
-@keyframes leader-sweep { to { transform: rotate(360deg); } }
-@keyframes leader-flash {
-  0% { opacity: 1; }
-  33% { opacity: 1; }
-  34% { opacity: 0; }
-  100% { opacity: 0; }
-}
-
-/* ---- Ticket-stub shape (perforated edges) for chips & tags ----------- */
-.ticket {
-  -webkit-mask:
-    radial-gradient(circle 6px at 0 50%, transparent 6px, #000 6.5px),
-    radial-gradient(circle 6px at 100% 50%, transparent 6px, #000 6.5px);
-  -webkit-mask-composite: source-in;
-  mask:
-    radial-gradient(circle 6px at 0 50%, transparent 6px, #000 6.5px),
-    radial-gradient(circle 6px at 100% 50%, transparent 6px, #000 6.5px);
-  mask-composite: intersect;
-}
-
-/* ---- Cinematic article reader --------------------------------------- */
-/* Letterboxed hero: cinematic black bars + corner registration marks. */
-.letterbox {
-  position: relative;
-  background: #07081a;
-  padding-block: 4.2%;
-  border-radius: 1rem;
-  overflow: hidden;
-}
-.letterbox::before,
-.letterbox::after {
-  content: "";
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  z-index: 2;
-}
-.letterbox::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
-.letterbox::after { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
-
-/* Illuminated drop-cap on the opening paragraph of standard articles. */
-.dropcap > p:first-of-type::first-letter {
-  font-family: var(--font-marquee);
-  float: left;
-  font-size: 3.6rem;
-  line-height: 0.78;
-  margin: 0.06em 0.12em 0 0;
-  color: var(--color-grape);
-}
-
-/* Pull-quotes become framed "title cards". */
-.prose-article blockquote {
-  border: 2.5px solid var(--color-ink);
-  border-radius: 0.85rem;
-  background: var(--color-paper);
-  box-shadow: 6px 6px 0 0 var(--color-grape);
-  padding: 1.4rem 1.6rem;
-  margin: 2rem 0;
-  text-align: center;
-  font-style: normal;
-}
-
-/* ---- Film-cut page transitions (progressive enhancement) ------------- */
-@view-transition { navigation: auto; }
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) { animation: film-cut-out 0.22s both ease-in; }
-  ::view-transition-new(root) { animation: film-cut-in 0.32s both ease-out; }
-  @keyframes film-cut-out { to { opacity: 0; filter: brightness(1.8); } }
-  @keyframes film-cut-in { from { opacity: 0; filter: brightness(0.4); } }
-}
-
-/* ---- Scroll "draw-on" for ink accents (no JS) ------------------------ */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reel-accent {
-      transform-origin: top center;
-      animation: draw-grow linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 45%;
-    }
-    @keyframes draw-grow {
-      from { transform: scaleY(0); opacity: 0; }
-      to { transform: scaleY(1); opacity: 1; }
-    }
-    .film-divider {
-      animation: wipe-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 40%;
-    }
-    @keyframes wipe-in {
-      from { clip-path: inset(0 100% 0 0); }
-      to { clip-path: inset(0 0 0 0); }
-    }
-  }
-}
-
-/* ---- Poster tilt (driven by the TiltCard client component) ----------- */
-.tilt {
-  transform: perspective(900px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
-  transition: transform 0.18s var(--ease-bounce);
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track { animation: none !important; }
-  .leader::after, .leader-num { animation: none !important; }
-  .leader-num:nth-child(3) { opacity: 1; }
-  .tilt { transform: none !important; }
-}
-
-/* =====================================================================
-   PUSH 3 — Refinement: unified image grading, branded fallbacks, and
-   restraint on touch / small screens so the effects never feel busy.
-   ===================================================================== */
-
-/* Subtle duotone grade that art-directs an otherwise-mismatched image feed
-   toward the navy → grape → magenta palette. */
-.img-grade::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(12, 14, 38, 0.28),
-    rgba(109, 60, 245, 0.12) 55%,
-    rgba(230, 25, 127, 0.14)
-  );
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-html.dark .img-grade::after { mix-blend-mode: screen; opacity: 0.5; }
-
-/* Branded placeholder for cards/heroes with no image — keeps the grid
-   looking intentional instead of blank gray. */
+/* Branded placeholder for cards/heroes with no image. */
 .fallback-art {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   background:
-    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.18), transparent 50%),
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.12), transparent 50%),
     var(--brand-gradient);
 }
 .fallback-art span {
-  font-family: var(--font-marquee);
-  font-size: 2.4rem;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 2.2rem;
   color: rgba(255, 255, 255, 0.92);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
 
-/* Touch devices have no hover — kill hover-only motion so nothing sticks. */
-@media (hover: none) {
-  .tilt { transform: none !important; }
-  .sketch:hover::after { animation: none; opacity: 0; }
+/* Lightweight skeleton surface (replaces the old countdown-leader loader). */
+.leader {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  position: relative;
+  overflow: hidden;
+}
+.leader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(139, 92, 246, 0.08) 50%, transparent 70%);
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
-/* Lighten the GPU load and visual noise on small screens. */
-@media (max-width: 640px) {
-  body::after { opacity: 0.035; }
-  .sketch::after { display: none; }
-  .cinema-hero::after { display: none; }
+/* Film-cut page transitions kept as the one tasteful motion moment. */
+@view-transition { navigation: auto; }
+
+/* Respect reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card:hover { transform: none; }
 }

@@ -12,7 +12,7 @@ import {
 } from "@/lib/queries";
 import { ArticleCard } from "@/components/article-card";
 import { Avatar } from "@/components/avatar";
-import { FollowControl } from "@/components/follow-control";
+import { SectionHeader } from "@/components/ui/section-header";
 import { badgesFor } from "@/lib/badges";
 
 export async function generateMetadata({
@@ -30,8 +30,8 @@ export async function generateMetadata({
 
 export default function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12">
-      <Suspense fallback={<div className="mt-10 h-96 animate-pulse rounded-2xl bg-cloud" />}>
+    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+      <Suspense fallback={<div className="leader mt-10 h-96 rounded-2xl" />}>
         {params.then(({ username }) => (
           <ProfileView username={username} />
         ))}
@@ -54,30 +54,22 @@ async function ProfileView({ username }: { username: string }) {
   return (
     <>
       {/* Banner */}
-      <div className="relative -mx-4 h-40 overflow-hidden bg-[image:var(--brand-gradient)] sm:h-56">
+      <div className="relative -mx-4 h-40 overflow-hidden bg-[image:var(--brand-gradient)] sm:-mx-6 sm:h-56">
         {profile.banner_url && (
           <Image src={profile.banner_url} alt="" fill sizes="100vw" className="object-cover" priority />
         )}
       </div>
 
-      <header className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-end gap-4">
-          <span className="rounded-full ring-4 ring-paper">
-            <Avatar name={profile.display_name} src={profile.avatar_url} size={96} />
-          </span>
-          <div className="pb-1">
-            <h1 className="page-title text-ink">{profile.display_name}</h1>
-            <p className="text-sm text-ink-400">@{profile.username}</p>
-          </div>
-        </div>
+      <header className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end">
+        <span className="rounded-full ring-4 ring-night">
+          <Avatar name={profile.display_name} src={profile.avatar_url} size={96} />
+        </span>
         <div className="pb-1">
-          <Suspense fallback={null}>
-            <FollowControl targetType="user" targetId={profile.id} />
-          </Suspense>
+          <h1 className="page-title text-snow">{profile.display_name}</h1>
+          <p className="text-sm text-muted">@{profile.username}</p>
         </div>
       </header>
 
-      {/* Badges */}
       {badges.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {badges.map((b) => (
@@ -93,7 +85,7 @@ async function ProfileView({ username }: { username: string }) {
         </div>
       )}
 
-      {profile.bio && <p className="mt-4 max-w-2xl text-ink-700">{profile.bio}</p>}
+      {profile.bio && <p className="mt-4 max-w-2xl text-[#cdcdd4]">{profile.bio}</p>}
 
       {profile.links.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
@@ -103,7 +95,7 @@ async function ProfileView({ username }: { username: string }) {
               href={l.url}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="text-grape underline-offset-2 hover:text-magenta hover:underline"
+              className="text-accent-bright underline-offset-2 hover:text-accent hover:underline"
             >
               {l.label || l.url}
             </a>
@@ -112,19 +104,13 @@ async function ProfileView({ username }: { username: string }) {
       )}
 
       <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 border-y border-line py-4 text-sm">
-        <Stat label="Karma" value={profile.karma.toLocaleString()} />
-        <Stat label="Followers" value={stats.followers.toLocaleString()} />
-        <Stat label="Following" value={stats.following.toLocaleString()} />
         {stats.articles > 0 && <Stat label="Articles" value={stats.articles.toLocaleString()} />}
         <Stat label="Comments" value={stats.comments.toLocaleString()} />
       </dl>
 
       {articles.length > 0 && (
-        <section className="mt-10">
-          <h2 className="section-title mb-5 flex items-center gap-2.5 text-ink">
-            <span className="reel-accent" aria-hidden />
-            Articles
-          </h2>
+        <section className="mt-4">
+          <SectionHeader title="Articles" />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {articles.map((a) => (
               <ArticleCard key={a.id} article={a} />
@@ -133,22 +119,19 @@ async function ProfileView({ username }: { username: string }) {
         </section>
       )}
 
-      <section className="mt-10">
-        <h2 className="section-title mb-5 flex items-center gap-2.5 text-ink">
-          <span className="reel-accent" aria-hidden />
-          Recent comments
-        </h2>
+      <section className="mt-4">
+        <SectionHeader title="Recent comments" />
         {comments.length === 0 ? (
-          <p className="text-ink-400">No comments yet.</p>
+          <p className="text-muted">No comments yet.</p>
         ) : (
           <ul className="space-y-3">
             {comments.map((c) => (
-              <li key={c.id} className="rounded-xl border border-line p-4">
-                <p className="line-clamp-3 text-sm text-ink-700">{c.body}</p>
+              <li key={c.id} className="rounded-xl border border-line bg-panel p-4">
+                <p className="line-clamp-3 text-sm text-[#cdcdd4]">{c.body}</p>
                 {c.article && (
                   <Link
                     href={`/article/${c.article.slug}`}
-                    className="mt-2 inline-block text-xs font-medium text-grape hover:text-magenta"
+                    className="mt-2 inline-block text-xs font-semibold text-accent-bright hover:text-accent"
                   >
                     on “{c.article.title}” · {format(new Date(c.created_at), "MMM d, yyyy")}
                   </Link>
@@ -165,8 +148,8 @@ async function ProfileView({ username }: { username: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline gap-1.5">
-      <dt className="order-2 text-ink-400">{label}</dt>
-      <dd className="order-1 font-display font-bold text-ink">{value}</dd>
+      <dt className="order-2 text-muted">{label}</dt>
+      <dd className="order-1 font-display font-bold text-snow">{value}</dd>
     </div>
   );
 }

@@ -13,10 +13,10 @@ export default function TitlesPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <header className="border-b border-line pb-6">
-        <p className="kicker text-grape">Browse</p>
-        <h1 className="page-title mt-1 text-ink">Movies &amp; shows</h1>
+        <p className="kicker text-accent-bright">Browse</p>
+        <h1 className="page-title mt-1 text-snow">Movies &amp; shows</h1>
       </header>
-      <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-2xl bg-cloud" />}>
+      <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-2xl bg-faint" />}>
         <TitlesGrid />
       </Suspense>
     </div>
@@ -26,7 +26,7 @@ export default function TitlesPage() {
 async function TitlesGrid() {
   const titles = await getTitles();
   if (titles.length === 0) {
-    return <p className="mt-10 text-center text-ink-400">No titles yet.</p>;
+    return <p className="mt-10 text-center text-muted">No titles yet.</p>;
   }
   return (
     <div className="mt-8 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
@@ -34,7 +34,7 @@ async function TitlesGrid() {
         const year = t.release_date ? new Date(t.release_date).getFullYear() : null;
         return (
           <Link key={t.id} href={`/title/${t.slug}`} className="group">
-            <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-line bg-cloud">
+            <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-line bg-faint">
               {t.poster_url ? (
                 <Image
                   src={t.poster_url}
@@ -47,11 +47,11 @@ async function TitlesGrid() {
                 <div className="absolute inset-0 bg-[image:var(--brand-gradient)] opacity-80" />
               )}
             </div>
-            <p className="mt-2 line-clamp-1 font-display text-sm font-semibold text-ink group-hover:text-grape">
+            <p className="mt-2 line-clamp-1 font-display text-sm font-semibold text-snow group-hover:text-accent-bright">
               {t.name}
             </p>
             {year !== null && !Number.isNaN(year) && (
-              <p className="text-xs text-ink-400">{year}</p>
+              <p className="text-xs text-muted">{year}</p>
             )}
           </Link>
         );

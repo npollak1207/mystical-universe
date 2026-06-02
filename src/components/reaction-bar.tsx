@@ -51,7 +51,7 @@ export function ReactionBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="kicker text-ink-400">React</span>
+      <span className="kicker text-muted">React</span>
       {REACTIONS.map(({ kind, emoji, label }) => {
         const active = mine.has(kind);
         const n = counts[kind] ?? 0;
@@ -66,8 +66,8 @@ export function ReactionBar({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition",
               active
-                ? "border-grape/50 bg-grape/10 text-grape"
-                : "border-line text-ink-700 hover:border-grape/40",
+                ? "border-accent/50 bg-accent/10 text-accent-bright"
+                : "border-line text-[#cdcdd4] hover:border-accent/40",
             )}
           >
             <span aria-hidden>{emoji}</span>

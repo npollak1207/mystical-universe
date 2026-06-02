@@ -11,27 +11,27 @@ export default async function StudioLayout({ children }: { children: React.React
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 lg:flex-row">
       <aside className="lg:w-56 lg:flex-none">
-        <div className="rounded-2xl border border-line bg-haze p-4">
-          <p className="kicker text-grape">Studio</p>
-          <p className="mt-1 truncate font-medium text-ink">{profile.display_name}</p>
-          <p className="text-xs text-ink-400">{profile.role}</p>
+        <div className="rounded-2xl border border-line bg-panel p-4">
+          <p className="kicker text-accent-bright">Studio</p>
+          <p className="mt-1 truncate font-medium text-snow">{profile.display_name}</p>
+          <p className="text-xs text-muted">{profile.role}</p>
           <nav className="mt-4 flex flex-col gap-1 text-sm">
-            <Link href="/studio" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/studio" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               My articles
             </Link>
-            <Link href="/studio/new" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/studio/new" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               New article
             </Link>
-            <Link href="/studio/import" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/studio/import" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               Import from YouTube
             </Link>
-            <Link href="/studio/titles" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/studio/titles" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               Movies &amp; shows
             </Link>
-            <Link href="/studio/collections" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/studio/collections" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               Collections
             </Link>
-            <Link href="/" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-grape/5 hover:text-grape">
+            <Link href="/" className="rounded-lg px-3 py-2 text-[#cdcdd4] hover:bg-accent/5 hover:text-accent-bright">
               ← Back to site
             </Link>
           </nav>

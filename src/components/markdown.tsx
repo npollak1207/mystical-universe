@@ -150,14 +150,14 @@ export function TableOfContents({ content }: { content: string }) {
   const items = tableOfContents(content);
   if (items.length < 3) return null;
   return (
-    <nav className="my-6 rounded-2xl border border-line bg-haze p-5" aria-label="Table of contents">
-      <p className="kicker mb-2 text-grape">In this article</p>
+    <nav className="my-6 rounded-2xl border border-line bg-panel p-5" aria-label="Table of contents">
+      <p className="kicker mb-2">In this article</p>
       <ol className="space-y-1.5">
         {items.map((it) => (
           <li key={it.id} className={it.level === 3 ? "ml-4" : ""}>
             <a
               href={`#${it.id}`}
-              className="text-sm font-medium text-ink-700 transition hover:text-grape"
+              className="text-sm font-medium text-[#cdcdd4] transition hover:text-accent-bright"
             >
               {it.text}
             </a>

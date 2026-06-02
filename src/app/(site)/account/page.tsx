@@ -48,14 +48,14 @@ export default async function AccountPage() {
   const badges = badgesFor(profile, stats);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <Avatar name={profile.display_name} src={profile.avatar_url} size={56} />
           <div>
-            <h1 className="font-display text-2xl font-bold text-ink">{profile.display_name}</h1>
-            <p className="text-sm text-ink-400">
-              @{profile.username} · {profile.role} · {profile.karma.toLocaleString()} karma
+            <h1 className="font-display text-2xl font-extrabold text-snow">{profile.display_name}</h1>
+            <p className="text-sm text-muted">
+              @{profile.username} · {profile.role}
             </p>
             {badges.length > 0 && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -69,25 +69,18 @@ export default async function AccountPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/settings" className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-700 hover:border-grape/50 hover:text-grape">
+          <Link href="/settings" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-[#cdcdd4] transition hover:border-accent hover:text-snow">
             Edit profile
           </Link>
-          <Link href={`/author/${profile.username}`} className="rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-700 hover:border-grape/50 hover:text-grape">
+          <Link href={`/author/${profile.username}`} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-[#cdcdd4] transition hover:border-accent hover:text-snow">
             Public profile
           </Link>
         </div>
       </header>
 
-      {/* Quick links */}
-      <nav className="mt-6 grid gap-3 sm:grid-cols-3">
-        <AccountLink href="/feed" title="Your feed" desc="Latest from everything you follow" />
-        <AccountLink href="/notifications" title="Notifications" desc="Replies, mentions & reactions" />
-        <AccountLink href="/leaderboard" title="Leaderboard" desc="Top members by karma" />
-      </nav>
-
-      <h2 className="mb-5 mt-10 font-display text-xl font-bold text-ink">Saved articles</h2>
+      <h2 className="mb-5 mt-10 font-display text-xl font-extrabold text-snow">Saved articles</h2>
       {saved.length === 0 ? (
-        <p className="text-ink-400">
+        <p className="text-muted">
           You haven’t saved anything yet. Tap “Save” on any article to keep it here.
         </p>
       ) : (
@@ -98,14 +91,5 @@ export default async function AccountPage() {
         </div>
       )}
     </div>
-  );
-}
-
-function AccountLink({ href, title, desc }: { href: string; title: string; desc: string }) {
-  return (
-    <Link href={href} className="card group p-4">
-      <p className="font-display font-semibold text-ink transition group-hover:text-grape">{title}</p>
-      <p className="mt-0.5 text-xs text-ink-400">{desc}</p>
-    </Link>
   );
 }

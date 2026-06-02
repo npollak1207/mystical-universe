@@ -45,7 +45,7 @@ export default async function StudioHome({
       <Link
         href={href}
         className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
-          active ? "bg-grape/10 text-grape" : "text-ink-400 hover:text-grape"
+          active ? "bg-accent/10 text-accent-bright" : "text-muted hover:text-accent-bright"
         }`}
       >
         {lbl}
@@ -56,7 +56,7 @@ export default async function StudioHome({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-ink">My articles</h1>
+        <h1 className="font-display text-2xl font-bold text-snow">My articles</h1>
         <Link href="/studio/new" className="btn-neon px-4 py-2 text-sm">+ New</Link>
       </div>
 
@@ -81,19 +81,19 @@ export default async function StudioHome({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search titles…"
-            className="rounded-full border border-line bg-white px-4 py-1.5 text-sm text-ink placeholder:text-ink-400/60 focus:border-grape focus:outline-none"
+            className="rounded-full border border-line bg-panel2 px-4 py-1.5 text-sm text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none"
           />
         </form>
       </div>
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-line">
         {articles.length === 0 ? (
-          <p className="p-8 text-center text-ink-400">
+          <p className="p-8 text-center text-muted">
             {all.length === 0 ? "No articles yet. Write one or import your YouTube videos." : "No matches."}
           </p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="bg-haze text-xs uppercase tracking-wider text-ink-400">
+            <thead className="bg-panel text-xs uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-4 py-3">Title</th>
                 <th className="px-4 py-3">Type</th>
@@ -106,28 +106,28 @@ export default async function StudioHome({
             </thead>
             <tbody className="divide-y divide-line">
               {articles.map((a) => (
-                <tr key={a.id} className="hover:bg-haze">
+                <tr key={a.id} className="hover:bg-panel">
                   <td className="px-4 py-3">
-                    <span className="font-medium text-ink">{a.title}</span>
+                    <span className="font-medium text-snow">{a.title}</span>
                     {a.source === "youtube" && (
-                      <span className="ml-2 rounded bg-magenta/15 px-1.5 py-0.5 text-[10px] uppercase text-magenta">YT</span>
+                      <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-bright">YT</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-ink-400">{KIND_LABEL[a.kind] ?? "Article"}</td>
+                  <td className="px-4 py-3 text-muted">{KIND_LABEL[a.kind] ?? "Article"}</td>
                   <td className="px-4 py-3">
-                    <span className={a.status === "published" ? "rounded-full bg-grape/15 px-2 py-0.5 text-xs text-grape" : "rounded-full bg-cloud px-2 py-0.5 text-xs text-ink-400"}>
+                    <span className={a.status === "published" ? "rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent-bright" : "rounded-full bg-faint px-2 py-0.5 text-xs text-muted"}>
                       {a.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-400">{(a.view_count ?? 0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-400">{a.comment_count ?? 0}</td>
-                  <td className="px-4 py-3 text-ink-400">{format(new Date(a.updated_at), "MMM d, yyyy")}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-muted">{(a.view_count ?? 0).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-muted">{a.comment_count ?? 0}</td>
+                  <td className="px-4 py-3 text-muted">{format(new Date(a.updated_at), "MMM d, yyyy")}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-3">
                       {a.status === "published" && (
-                        <Link href={`/article/${a.slug}`} className="text-ink-400 hover:text-grape">View</Link>
+                        <Link href={`/article/${a.slug}`} className="text-muted hover:text-accent-bright">View</Link>
                       )}
-                      <Link href={`/studio/articles/${a.id}`} className="text-grape hover:text-magenta">Edit</Link>
+                      <Link href={`/studio/articles/${a.id}`} className="text-accent-bright hover:text-accent-bright">Edit</Link>
                       <DeleteButton action={deleteArticle} id={a.id} />
                     </div>
                   </td>
@@ -143,9 +143,9 @@ export default async function StudioHome({
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-2xl border border-line bg-haze p-4">
-      <p className="font-display text-2xl font-bold text-ink">{value}</p>
-      <p className="text-xs uppercase tracking-wider text-ink-400">{label}</p>
+    <div className="rounded-2xl border border-line bg-panel p-4">
+      <p className="font-display text-2xl font-bold text-snow">{value}</p>
+      <p className="text-xs uppercase tracking-wider text-muted">{label}</p>
     </div>
   );
 }

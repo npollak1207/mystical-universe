@@ -185,6 +185,26 @@ export async function getArticleBySlug(slug: string): Promise<ArticleWithRelatio
   return data ? mapArticle(data as RawArticle) : null;
 }
 
+/** The published article (review / breakdown) tied to a YouTube video, if any. */
+export async function getArticleByYoutubeId(
+  videoId: string,
+): Promise<ArticleWithRelations | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAGS.articles);
+
+  const supabase = createSupabasePublicClient();
+  const { data } = await supabase
+    .from("articles")
+    .select(ARTICLE_SELECT)
+    .eq("youtube_video_id", videoId)
+    .eq("status", "published")
+    .limit(1)
+    .maybeSingle();
+
+  return data ? mapArticle(data as RawArticle) : null;
+}
+
 export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("hours");
