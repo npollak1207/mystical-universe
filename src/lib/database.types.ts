@@ -25,6 +25,7 @@ export interface Profile {
   links: ProfileLink[];
   karma: number;
   role: UserRole;
+  pinned_post_id: string | null;
   created_at: string;
 }
 
@@ -67,9 +68,23 @@ export interface Article {
   pros: string[] | null;
   cons: string[] | null;
   where_to_watch: string | null;
+  meta_description: string | null;
+  og_image_url: string | null;
   published_at: string | null;
+  scheduled_at: string | null;
+  deleted_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ArticleRevision {
+  id: string;
+  article_id: string;
+  editor_id: string | null;
+  title: string;
+  dek: string | null;
+  body: string;
+  created_at: string;
 }
 
 export interface TitleEntity {
@@ -95,6 +110,84 @@ export interface Collection {
   created_at: string;
 }
 
+export interface UserList {
+  id: string;
+  owner_id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Post {
+  id: string;
+  author_id: string;
+  body: string;
+  title_id: string | null;
+  image_url: string | null;
+  parent_id: string | null;
+  repost_of: string | null;
+  article_id: string | null;
+  image_urls: string[] | null;
+  link_url: string | null;
+  link_title: string | null;
+  link_description: string | null;
+  link_image: string | null;
+  like_count: number;
+  reply_count: number;
+  repost_count: number;
+  edited: boolean;
+  season: number | null;
+  episode: number | null;
+  created_at: string;
+}
+
+export interface PollOption {
+  id: string;
+  post_id: string;
+  label: string;
+  position: number;
+  votes: number;
+}
+
+export type PollData = {
+  options: PollOption[];
+  total: number;
+  myOption: string | null;
+};
+
+export interface WatchParty {
+  id: string;
+  title_id: string | null;
+  host_id: string;
+  name: string;
+  scheduled_at: string;
+  created_at: string;
+}
+
+export interface DirectMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+export type PostWithContext = Post & {
+  author: Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+  title: Pick<TitleEntity, "id" | "slug" | "name" | "poster_url"> | null;
+  article?: Pick<Article, "id" | "slug" | "title" | "hero_image_url" | "kind"> | null;
+  viewer_liked: boolean;
+  viewer_bookmarked?: boolean;
+  poll?: PollData | null;
+  reposted?: Post & {
+    author: Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+    title: Pick<TitleEntity, "id" | "slug" | "name" | "poster_url"> | null;
+  } | null;
+};
+
 export interface Comment {
   id: string;
   article_id: string;
@@ -114,6 +207,7 @@ export interface Notification {
   kind: NotificationKind;
   article_id: string | null;
   comment_id: string | null;
+  post_id: string | null;
   read_at: string | null;
   created_at: string;
 }

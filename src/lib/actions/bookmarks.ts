@@ -26,3 +26,25 @@ export async function toggleBookmark(articleId: string): Promise<{ bookmarked: b
   refresh();
   return { bookmarked: true };
 }
+
+/** Toggle a bookmark on a post. Returns the new state. */
+export async function togglePostBookmark(postId: string): Promise<{ bookmarked: boolean }> {
+  const profile = await requireProfile();
+  const supabase = await createSupabaseServerClient();
+
+  const { data: existing } = await supabase
+    .from("post_bookmarks")
+    .select("post_id")
+    .eq("user_id", profile.id)
+    .eq("post_id", postId)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase.from("post_bookmarks").delete().eq("user_id", profile.id).eq("post_id", postId);
+    refresh();
+    return { bookmarked: false };
+  }
+  await supabase.from("post_bookmarks").insert({ user_id: profile.id, post_id: postId });
+  refresh();
+  return { bookmarked: true };
+}

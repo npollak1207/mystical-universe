@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCategoryBySlug, getArticlesByCategory } from "@/lib/queries";
 import { ArticleCard } from "@/components/article-card";
 import { Pager } from "@/components/pager";
+import { FollowControl } from "@/components/follow-control";
 
 const PAGE_SIZE = 12;
 
@@ -47,9 +48,12 @@ async function CategoryView({ slug, page }: { slug: string; page: number }) {
     <>
       <header className="border-b border-line pb-6">
         <p className="kicker">Category</p>
-        <h1 className="page-title mt-1.5" style={{ color: category.accent_color }}>
-          {category.name}
-        </h1>
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="page-title" style={{ color: category.accent_color }}>
+            {category.name}
+          </h1>
+          <FollowControl targetType="category" targetId={category.id} />
+        </div>
         {category.description && <p className="mt-2 max-w-2xl text-muted">{category.description}</p>}
       </header>
 

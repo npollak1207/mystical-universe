@@ -14,6 +14,9 @@ import { BookmarkControl } from "@/components/bookmark-control";
 import { CommentSection } from "@/components/comment-section";
 import { CommentRealtime } from "@/components/comment-realtime";
 import { ReactionControl } from "@/components/reaction-control";
+import { ReportArticleButton } from "@/components/report-article";
+import { PostComposer } from "@/components/post-composer";
+import { getCurrentProfile } from "@/lib/dal";
 import { JsonLd } from "@/components/json-ld";
 import { ReadingProgress } from "@/components/reading-progress";
 import { VerdictBox } from "@/components/review";
@@ -29,24 +32,28 @@ export async function generateMetadata({
   const { slug } = await params;
   const article = await getArticleBySlug(slug);
   if (!article) return { title: "Not found" };
-  // Note: the social image comes from the colocated `opengraph-image.tsx`
-  // (a branded card) — we deliberately don't set openGraph.images here so it
-  // isn't overridden.
+  // Description prefers the explicit SEO meta, falling back to the standfirst.
+  const description = article.meta_description ?? article.dek ?? undefined;
+  // Social image: an explicit override wins; otherwise the colocated
+  // `opengraph-image.tsx` branded card is used (so we leave images unset).
+  const ogImages = article.og_image_url ? [article.og_image_url] : undefined;
   return {
     title: article.title,
-    description: article.dek ?? undefined,
+    description,
     alternates: { canonical: `/article/${article.slug}` },
     openGraph: {
       title: article.title,
-      description: article.dek ?? undefined,
+      description,
       type: "article",
       publishedTime: article.published_at ?? undefined,
       authors: [article.author.display_name],
+      ...(ogImages ? { images: ogImages } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
-      description: article.dek ?? undefined,
+      description,
+      ...(ogImages ? { images: ogImages } : {}),
     },
   };
 }
@@ -228,6 +235,16 @@ async function ArticleBody({ slug }: { slug: string }) {
         <ShareButtons url={url} title={article.title} />
       </div>
 
+      <div className="mt-2 text-right">
+        <Suspense fallback={null}>
+          <ReportGate articleId={article.id} authorId={article.author.id} />
+        </Suspense>
+      </div>
+
+      <Suspense fallback={null}>
+        <ShareArticleGate articleId={article.id} articleTitle={article.title} />
+      </Suspense>
+
       {article.published_at && (
         <Suspense fallback={null}>
           <AdjacentNav publishedAt={article.published_at} />
@@ -245,6 +262,31 @@ async function ArticleBody({ slug }: { slug: string }) {
         <CommentSection articleId={article.id} />
       </Suspense>
     </>
+  );
+}
+
+/** Shows a Report control to signed-in readers who aren't the author. */
+async function ReportGate({ articleId, authorId }: { articleId: string; authorId: string }) {
+  const profile = await getCurrentProfile();
+  if (!profile || profile.id === authorId) return null;
+  return <ReportArticleButton articleId={articleId} />;
+}
+
+/** "Share to your feed" composer — posts to the feed with this article attached. */
+async function ShareArticleGate({ articleId, articleTitle }: { articleId: string; articleTitle: string }) {
+  const profile = await getCurrentProfile();
+  if (!profile) return null;
+  return (
+    <div className="mt-8">
+      <h2 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-muted">
+        Share to your feed
+      </h2>
+      <PostComposer
+        titles={[]}
+        attachArticle={{ id: articleId, title: articleTitle }}
+        placeholder="Add your take…"
+      />
+    </div>
   );
 }
 

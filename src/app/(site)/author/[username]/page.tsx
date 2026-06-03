@@ -10,10 +10,25 @@ import {
   getArticlesByAuthor,
   getCommentsByAuthor,
 } from "@/lib/queries";
+import {
+  getUserLists,
+  getWatchedTitles,
+  getUserRatings,
+  getUserPosts,
+  getUserReplies,
+  getUserMedia,
+  getUserLikedPosts,
+} from "@/lib/social";
+import { getCurrentProfile } from "@/lib/dal";
+import { startConversation } from "@/lib/actions/messages";
 import { ArticleCard } from "@/components/article-card";
 import { Avatar } from "@/components/avatar";
 import { SectionHeader } from "@/components/ui/section-header";
+import { FollowControl } from "@/components/follow-control";
+import { ScoreBadge } from "@/components/review";
+import { PostCard } from "@/components/post-card";
 import { badgesFor } from "@/lib/badges";
+import type { TitleEntity } from "@/lib/database.types";
 
 export async function generateMetadata({
   params,
@@ -28,28 +43,52 @@ export async function generateMetadata({
   };
 }
 
-export default function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
+type PostTab = "posts" | "replies" | "media" | "likes";
+
+export default function ProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ username: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
       <Suspense fallback={<div className="leader mt-10 h-96 rounded-2xl" />}>
         {params.then(({ username }) => (
-          <ProfileView username={username} />
+          <ProfileView username={username} searchParams={searchParams} />
         ))}
       </Suspense>
     </div>
   );
 }
 
-async function ProfileView({ username }: { username: string }) {
+async function ProfileView({
+  username,
+  searchParams,
+}: {
+  username: string;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const profile = await getPublicProfile(username);
   if (!profile) notFound();
 
-  const [stats, articles, comments] = await Promise.all([
+  const { tab: tabParam } = await searchParams;
+  const tab = (["posts", "replies", "media", "likes"].includes(tabParam ?? "") ? tabParam : "posts") as PostTab;
+  const viewer = await getCurrentProfile();
+  const postFetcher =
+    tab === "replies" ? getUserReplies : tab === "media" ? getUserMedia : tab === "likes" ? getUserLikedPosts : getUserPosts;
+  const [stats, articles, comments, lists, watched, ratings, posts] = await Promise.all([
     getProfileStats(profile.id, username),
     getArticlesByAuthor(username, 24),
     getCommentsByAuthor(profile.id, username, 15),
+    getUserLists(profile.id),
+    getWatchedTitles(profile.id, 12),
+    getUserRatings(profile.id, 12),
+    postFetcher(profile.id, viewer?.id ?? null, 20),
   ]);
   const badges = badgesFor(profile, stats);
+  const tabHref = (t: PostTab) => (t === "posts" ? `/author/${username}` : `/author/${username}?tab=${t}`);
 
   return (
     <>
@@ -67,6 +106,17 @@ async function ProfileView({ username }: { username: string }) {
         <div className="pb-1">
           <h1 className="page-title text-snow">{profile.display_name}</h1>
           <p className="text-sm text-muted">@{profile.username}</p>
+        </div>
+        <div className="flex items-center gap-2 pb-1.5 sm:ml-auto">
+          {viewer && viewer.id !== profile.id && (
+            <form action={startConversation}>
+              <input type="hidden" name="userId" value={profile.id} />
+              <button type="submit" className="rounded-full border border-line px-4 py-1.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright">
+                Message
+              </button>
+            </form>
+          )}
+          <FollowControl targetType="user" targetId={profile.id} />
         </div>
       </header>
 
@@ -104,8 +154,11 @@ async function ProfileView({ username }: { username: string }) {
       )}
 
       <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 border-y border-line py-4 text-sm">
+        <Stat label="Followers" value={stats.followers.toLocaleString()} />
+        <Stat label="Following" value={stats.following.toLocaleString()} />
         {stats.articles > 0 && <Stat label="Articles" value={stats.articles.toLocaleString()} />}
         <Stat label="Comments" value={stats.comments.toLocaleString()} />
+        <Stat label="Karma" value={profile.karma.toLocaleString()} />
       </dl>
 
       {articles.length > 0 && (
@@ -116,6 +169,85 @@ async function ProfileView({ username }: { username: string }) {
               <ArticleCard key={a.id} article={a} />
             ))}
           </div>
+        </section>
+      )}
+
+      <section className="mt-6">
+        <div className="flex gap-1 border-b border-line text-sm">
+          {(["posts", "replies", "media", "likes"] as PostTab[]).map((t) => (
+            <Link
+              key={t}
+              href={tabHref(t)}
+              className={`-mb-px border-b-2 px-4 py-2 font-medium capitalize transition ${
+                tab === t ? "border-accent text-snow" : "border-transparent text-muted hover:text-snow"
+              }`}
+            >
+              {t}
+            </Link>
+          ))}
+        </div>
+        {posts.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted">Nothing here yet.</p>
+        ) : (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-panel/40">
+            {posts.map((p) => (
+              <PostCard key={p.id} post={p} signedIn={Boolean(viewer)} canDelete={p.author_id === viewer?.id} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {lists.length > 0 && (
+        <section className="mt-4">
+          <SectionHeader title="Lists" />
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {lists.map((l) => (
+              <li key={l.id}>
+                <Link
+                  href={`/list/${l.id}`}
+                  className="flex items-center justify-between rounded-xl border border-line bg-panel p-4 transition hover:border-accent/40"
+                >
+                  <span className="font-display font-semibold text-snow">{l.title}</span>
+                  <span className="text-sm text-muted">{l.count}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {ratings.length > 0 && (
+        <section className="mt-4">
+          <SectionHeader title="Ratings" />
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {ratings.map((t) => (
+              <li key={t.id}>
+                <Link href={`/title/${t.slug}`} className="group block">
+                  <Poster title={t} />
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <ScoreBadge score={t.score} size="sm" />
+                    <span className="truncate text-xs text-muted group-hover:text-accent-bright">{t.name}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {watched.length > 0 && (
+        <section className="mt-4">
+          <SectionHeader title="Watched" />
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {watched.map((t) => (
+              <li key={t.id}>
+                <Link href={`/title/${t.slug}`} className="group block">
+                  <Poster title={t} />
+                  <p className="mt-1.5 truncate text-xs text-muted group-hover:text-accent-bright">{t.name}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -142,6 +274,16 @@ async function ProfileView({ username }: { username: string }) {
         )}
       </section>
     </>
+  );
+}
+
+function Poster({ title }: { title: TitleEntity }) {
+  return (
+    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-line bg-faint">
+      {title.poster_url && (
+        <Image src={title.poster_url} alt={title.name} fill sizes="120px" className="object-cover" />
+      )}
+    </div>
   );
 }
 

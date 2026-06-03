@@ -7,15 +7,72 @@ import {
   getCategories,
   getTrendingArticles,
   getCollections,
+  getTitles,
 } from "@/lib/queries";
+import { getCurrentProfile } from "@/lib/dal";
+import { getHomeFeed } from "@/lib/social";
 import { ArticleCard, FeatureCard } from "@/components/article-card";
 import { LatestVideos } from "@/components/latest-videos";
 import { ChannelHero } from "@/components/channel-hero";
 import { Container } from "@/components/ui/container";
 import { SectionHeader } from "@/components/ui/section-header";
+import { PostComposer } from "@/components/post-composer";
+import { FeedStream } from "@/components/feed";
+import { NewPostsPill } from "@/components/new-posts-pill";
+import { Pen } from "@/components/icons";
 import type { ArticleWithRelations } from "@/lib/database.types";
 
-export default function HomePage() {
+// The home page is the feed for signed-in users, the editorial hub otherwise.
+export const unstable_instant = false;
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const profile = await getCurrentProfile();
+  if (!profile) return <EditorialHome />;
+
+  const { tab } = await searchParams;
+  const active = tab === "foryou" ? "foryou" : "following";
+  const [items, titles] = await Promise.all([
+    getHomeFeed(profile.id, active, 40),
+    getTitles(),
+  ]);
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6">
+      <NewPostsPill />
+      <PostComposer titles={titles.map((t) => ({ id: t.id, name: t.name }))} />
+      <div className="mt-2 text-right">
+        <Link href="/write/new" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-bright hover:underline">
+          <Pen className="h-4 w-4" /> Write a full review or list
+        </Link>
+      </div>
+      <div className="my-4 flex gap-1 rounded-full border border-line p-1 text-sm">
+        <FeedTab label="Following" tab="following" active={active} />
+        <FeedTab label="For You" tab="foryou" active={active} />
+      </div>
+      <FeedStream initialItems={items} tab={active} signedIn viewerId={profile.id} />
+    </div>
+  );
+}
+
+function FeedTab({ label, tab, active }: { label: string; tab: string; active: string }) {
+  const on = active === tab;
+  return (
+    <Link
+      href={tab === "following" ? "/" : "/?tab=foryou"}
+      className={`flex-1 rounded-full px-3 py-1.5 text-center font-medium transition ${
+        on ? "bg-accent/10 text-accent-bright" : "text-muted hover:text-accent-bright"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+}
+
+export function EditorialHome() {
   return (
     <div>
       <Suspense fallback={<HeroSkeleton />}>

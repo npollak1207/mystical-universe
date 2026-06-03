@@ -2,15 +2,18 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getCurrentProfile, isStaff } from "@/lib/dal";
-import { logout } from "@/lib/actions/auth";
-import { Avatar } from "@/components/avatar";
+import { getUnreadNotificationCount } from "@/lib/social";
+import { NotificationBell } from "@/components/notification-bell";
+import { UserMenu } from "@/components/user-menu";
 import { MobileNavData } from "@/components/mobile-nav-data";
+import { Search, Mail, Pen } from "@/components/icons";
 
+// Social-first primary nav: discover, browse, watch, join.
 const NAV = [
-  { href: "/watch", label: "Watch" },
-  { href: "/search", label: "Reviews" },
+  { href: "/explore", label: "Explore" },
   { href: "/titles", label: "Titles" },
-  { href: "/collections", label: "Collections" },
+  { href: "/watch", label: "Watch" },
+  { href: "/parties", label: "Parties" },
 ];
 
 export function SiteHeader() {
@@ -47,9 +50,9 @@ export function SiteHeader() {
           <Link
             href="/search"
             aria-label="Search"
-            className="hidden h-9 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm text-muted transition hover:border-accent hover:text-snow sm:inline-flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition hover:border-accent hover:text-snow sm:inline-flex"
           >
-            <SearchIcon /> <span className="hidden lg:inline">Search</span>
+            <Search />
           </Link>
           <Suspense fallback={<div className="h-9 w-20" />}>
             <AuthMenu />
@@ -82,40 +85,31 @@ async function AuthMenu() {
     );
   }
 
+  const unread = await getUnreadNotificationCount(profile.id);
+
   return (
     <div className="flex items-center gap-3">
-      {isStaff(profile.role) && (
-        <Link
-          href="/studio"
-          className="hidden rounded-lg border border-accent/40 px-3 py-1.5 text-sm font-semibold text-accent-bright transition hover:bg-accent/10 sm:block"
-        >
-          Studio
-        </Link>
-      )}
       <Link
-        href="/account"
-        className="flex items-center gap-2 text-sm font-medium text-snow transition hover:text-accent-bright"
+        href="/write/new"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 px-3 py-1.5 text-sm font-semibold text-accent-bright transition hover:bg-accent/10"
       >
-        <Avatar name={profile.display_name} src={profile.avatar_url} size={30} />
-        <span className="hidden sm:inline">{profile.display_name}</span>
+        <Pen className="h-4 w-4" />
+        <span className="hidden sm:inline">Write</span>
       </Link>
-      <form action={logout}>
-        <button
-          type="submit"
-          className="hidden text-sm text-muted transition hover:text-accent-bright sm:block"
-        >
-          Sign out
-        </button>
-      </form>
+      <Link
+        href="/messages"
+        aria-label="Messages"
+        className="hidden h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition hover:border-accent hover:text-snow sm:inline-flex"
+      >
+        <Mail />
+      </Link>
+      <NotificationBell initialUnread={unread} userId={profile.id} />
+      <UserMenu
+        username={profile.username}
+        displayName={profile.display_name}
+        avatarUrl={profile.avatar_url}
+        isStaff={isStaff(profile.role)}
+      />
     </div>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
   );
 }

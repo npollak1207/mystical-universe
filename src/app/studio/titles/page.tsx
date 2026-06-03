@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/dal";
 import { getTitles } from "@/lib/queries";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveTitle, deleteTitle } from "@/lib/actions/entities";
 import { DeleteButton } from "@/components/delete-button";
+import { StudioSearch } from "@/components/studio/studio-search";
 import type { TitleEntity } from "@/lib/database.types";
 
 const input =
@@ -12,12 +14,27 @@ const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 export default async function TitlesStudio({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; q?: string }>;
 }) {
   await requireRole("author");
-  const { id } = await searchParams;
-  const titles = await getTitles();
-  const editing = id ? titles.find((t) => t.id === id) ?? null : null;
+  const { id, q } = await searchParams;
+  const allTitles = await getTitles();
+  const editing = id ? allTitles.find((t) => t.id === id) ?? null : null;
+
+  // Tally how many (visible) articles link to each title.
+  const supabase = await createSupabaseServerClient();
+  const { data: linkRows } = await supabase
+    .from("articles")
+    .select("title_id")
+    .not("title_id", "is", null)
+    .is("deleted_at", null);
+  const counts = new Map<string, number>();
+  for (const r of (linkRows ?? []) as { title_id: string }[]) {
+    counts.set(r.title_id, (counts.get(r.title_id) ?? 0) + 1);
+  }
+
+  const term = (q ?? "").trim().toLowerCase();
+  const titles = term ? allTitles.filter((t) => t.name.toLowerCase().includes(term)) : allTitles;
 
   return (
     <div>
@@ -72,22 +89,35 @@ export default async function TitlesStudio({
         </div>
       </form>
 
-      <TitleList titles={titles} />
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <h2 className="font-display font-semibold text-snow">All titles</h2>
+        <StudioSearch placeholder="Search titles…" />
+      </div>
+      <TitleList titles={titles} counts={counts} empty={term ? "No matches." : "No titles yet. Add one above."} />
     </div>
   );
 }
 
-function TitleList({ titles }: { titles: TitleEntity[] }) {
+function TitleList({
+  titles,
+  counts,
+  empty,
+}: {
+  titles: TitleEntity[];
+  counts: Map<string, number>;
+  empty: string;
+}) {
   if (titles.length === 0) {
-    return <p className="mt-8 text-sm text-muted">No titles yet. Add one above.</p>;
+    return <p className="mt-4 text-sm text-muted">{empty}</p>;
   }
   return (
-    <div className="mt-8 overflow-hidden rounded-2xl border border-line">
+    <div className="mt-4 overflow-hidden rounded-2xl border border-line">
       <table className="w-full text-left text-sm">
         <thead className="bg-panel text-xs uppercase tracking-wider text-muted">
           <tr>
             <th className="px-4 py-3">Name</th>
             <th className="px-4 py-3">Kind</th>
+            <th className="px-4 py-3 text-right">Articles</th>
             <th className="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
@@ -98,6 +128,7 @@ function TitleList({ titles }: { titles: TitleEntity[] }) {
                 <Link href={`/title/${t.slug}`} className="font-medium text-snow hover:text-accent-bright">{t.name}</Link>
               </td>
               <td className="px-4 py-3 text-muted">{t.kind}</td>
+              <td className="px-4 py-3 text-right tabular-nums text-muted">{counts.get(t.id) ?? 0}</td>
               <td className="px-4 py-3">
                 <div className="flex items-center justify-end gap-3">
                   <Link href={`/studio/titles?id=${t.id}`} className="text-accent-bright hover:text-accent-bright">Edit</Link>

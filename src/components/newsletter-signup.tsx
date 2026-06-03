@@ -9,7 +9,7 @@ export function NewsletterSignup() {
   if (state?.ok) {
     return (
       <p className="text-sm font-medium text-accent-bright">
-        You&apos;re in! Watch your inbox for new drops. 🎬
+        You&apos;re in! Watch your inbox for new drops.
       </p>
     );
   }

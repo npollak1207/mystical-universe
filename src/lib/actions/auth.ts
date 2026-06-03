@@ -43,7 +43,8 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
 
   if (error) return { error: error.message };
 
-  redirect("/?welcome=1");
+  // New accounts go through onboarding to seed their feed (cold-start fix).
+  redirect("/onboarding");
 }
 
 const LoginSchema = z.object({

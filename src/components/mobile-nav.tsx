@@ -7,11 +7,20 @@ import { logout } from "@/lib/actions/auth";
 type NavCategory = { slug: string; name: string };
 
 const BROWSE = [
-  { href: "/watch", label: "Watch" },
-  { href: "/search", label: "Reviews" },
+  { href: "/explore", label: "Explore" },
   { href: "/titles", label: "Titles" },
+  { href: "/watch", label: "Watch" },
+  { href: "/parties", label: "Parties" },
   { href: "/collections", label: "Collections" },
-  { href: "/tags", label: "Topics" },
+  { href: "/search", label: "Search" },
+];
+
+const SOCIAL = [
+  { href: "/write", label: "Write" },
+  { href: "/messages", label: "Messages" },
+  { href: "/lists", label: "Lists" },
+  { href: "/wrapped", label: "Wrapped" },
+  { href: "/leaderboard", label: "Leaderboard" },
 ];
 
 /**
@@ -93,6 +102,11 @@ export function MobileNav({
             <div className="my-3 border-t border-line" />
             {authed ? (
               <>
+                {SOCIAL.map((s) => (
+                  <Link key={s.href} href={s.href} onClick={close} className={linkCls}>
+                    {s.label}
+                  </Link>
+                ))}
                 <Link href="/account" onClick={close} className={linkCls}>Account</Link>
                 {isStaff && <Link href="/studio" onClick={close} className={linkCls}>Studio</Link>}
                 <form action={logout} className="mt-1 px-3">

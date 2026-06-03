@@ -167,6 +167,17 @@ export async function setCommentHidden(formData: FormData) {
   refresh();
 }
 
+/** Staff resolve/dismiss a moderation report. */
+export async function resolveReport(formData: FormData) {
+  await requireRole("author");
+  const id = formData.get("id") as string;
+  const statusRaw = formData.get("status") as string;
+  const status = statusRaw === "resolved" ? "resolved" : "dismissed";
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("comment_reports").update({ status }).eq("id", id);
+  refresh();
+}
+
 /** Toggle the current user's upvote on a comment. */
 export async function toggleCommentVote(formData: FormData) {
   const profile = await requireProfile();

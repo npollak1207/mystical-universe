@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getArticlesByTag, getTagBySlug } from "@/lib/queries";
 import { ArticleCard } from "@/components/article-card";
 import { Pager } from "@/components/pager";
+import { FollowControl } from "@/components/follow-control";
 
 const PAGE_SIZE = 12;
 
@@ -45,7 +46,10 @@ async function TagView({ slug, page }: { slug: string; page: number }) {
     <>
       <header className="border-b border-line pb-6">
         <p className="kicker">Tag</p>
-        <h1 className="page-title mt-1 text-snow">#{tag?.name ?? slug}</h1>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="page-title text-snow">#{tag?.name ?? slug}</h1>
+          {tag && <FollowControl targetType="tag" targetId={tag.id} />}
+        </div>
       </header>
 
       {articles.length === 0 ? (

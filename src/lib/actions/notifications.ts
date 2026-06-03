@@ -17,6 +17,7 @@ export async function notify(opts: {
   kind: NotificationKind;
   articleId?: string | null;
   commentId?: string | null;
+  postId?: string | null;
 }): Promise<void> {
   if (!opts.recipientId || opts.recipientId === opts.actorId) return;
   try {
@@ -27,6 +28,7 @@ export async function notify(opts: {
       kind: opts.kind,
       article_id: opts.articleId ?? null,
       comment_id: opts.commentId ?? null,
+      post_id: opts.postId ?? null,
     });
   } catch {
     /* notifications are best-effort */

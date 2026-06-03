@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toggleBookmark } from "@/lib/actions/bookmarks";
 import { cn } from "@/lib/utils";
+import { Bookmark } from "@/components/icons";
 
 export function BookmarkButton({
   articleId,
@@ -44,7 +45,7 @@ export function BookmarkButton({
           : "border-line text-muted hover:border-accent/50 hover:text-accent-bright",
       )}
     >
-      <span aria-hidden>{bookmarked ? "★" : "☆"}</span>
+      <Bookmark className="h-4 w-4" fill={bookmarked} />
       {bookmarked ? "Saved" : "Save"}
     </button>
   );

@@ -398,6 +398,21 @@ export async function getCommentsByAuthor(
   });
 }
 
+/** Authors + admins, for the studio author-assignment dropdown. */
+export async function getStaffProfiles(): Promise<Pick<Profile, "id" | "display_name">[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAGS.articles);
+
+  const supabase = createSupabasePublicClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name")
+    .in("role", ["author", "admin"])
+    .order("display_name");
+  return (data as Pick<Profile, "id" | "display_name">[]) ?? [];
+}
+
 export async function getTopProfiles(limit = 20): Promise<Profile[]> {
   "use cache";
   cacheLife("minutes");
@@ -510,6 +525,27 @@ export async function getTitleBySlug(slug: string): Promise<TitleEntity | null> 
   const supabase = createSupabasePublicClient();
   const { data } = await supabase.from("titles").select("*").eq("slug", slug).single();
   return (data as TitleEntity) ?? null;
+}
+
+/** "More like this" — other titles of the same kind. */
+export async function getSimilarTitles(
+  kind: string,
+  excludeId: string,
+  limit = 6,
+): Promise<TitleEntity[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.titles);
+
+  const supabase = createSupabasePublicClient();
+  const { data } = await supabase
+    .from("titles")
+    .select("*")
+    .eq("kind", kind)
+    .neq("id", excludeId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return (data as TitleEntity[]) ?? [];
 }
 
 export async function getArticlesByTitle(titleId: string, limit = 30): Promise<ArticleWithRelations[]> {

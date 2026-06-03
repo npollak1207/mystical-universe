@@ -63,6 +63,21 @@ export function tableOfContents(markdown: string): { id: string; text: string; l
   return out;
 }
 
+/** A line that is just a YouTube/Vimeo URL → responsive embed. */
+function videoEmbed(line: string): string | null {
+  let m: RegExpExecArray | null;
+  let src: string | null = null;
+  if ((m = /^https?:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(line))) src = `https://www.youtube.com/embed/${m[1]}`;
+  else if ((m = /^https?:\/\/youtu\.be\/([\w-]{6,})/.exec(line))) src = `https://www.youtube.com/embed/${m[1]}`;
+  else if ((m = /^https?:\/\/(?:www\.)?youtube\.com\/embed\/([\w-]{6,})/.exec(line))) src = `https://www.youtube.com/embed/${m[1]}`;
+  else if ((m = /^https?:\/\/(?:www\.)?vimeo\.com\/(\d+)/.exec(line))) src = `https://player.vimeo.com/video/${m[1]}`;
+  if (!src) return null;
+  return (
+    `<div style="position:relative;padding-bottom:56.25%;height:0;margin:1.5rem 0;border-radius:12px;overflow:hidden;border:1px solid var(--color-line)">` +
+    `<iframe src="${src}" style="position:absolute;inset:0;width:100%;height:100%" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" title="Embedded video"></iframe></div>`
+  );
+}
+
 function toHtml(markdown: string): string {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
@@ -70,7 +85,7 @@ function toHtml(markdown: string): string {
   const seen = new Map<string, number>();
 
   const idFor = (text: string) => {
-    let id = headingId(text);
+    const id = headingId(text);
     const n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
     return n > 0 ? `${id}-${n}` : id;
@@ -117,7 +132,7 @@ function toHtml(markdown: string): string {
       out.push(`<li>${inline(line.replace(/^\d+\.\s+/, ""))}</li>`);
     } else {
       closeList();
-      out.push(`<p>${inline(line)}</p>`);
+      out.push(videoEmbed(line) ?? `<p>${inline(line)}</p>`);
     }
   }
   closeList();
