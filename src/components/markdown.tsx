@@ -15,11 +15,37 @@
  * and `||spoiler||` hides text until the reader reveals it.
  */
 
+import { FONT_KEYS } from "@/lib/article-fonts";
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+const COLOR_OK = (c: string) => /^#[0-9a-fA-F]{3,8}$/.test(c) || /^[a-zA-Z]{3,20}$/.test(c);
+
+/** Render the combined `[text]{font= color= bg= u}` inline attribute wrapper. */
+function bracketAttrs(inner: string, tokenStr: string): string {
+  let color = "";
+  let font = "";
+  let bg = "";
+  let u = false;
+  for (const tk of tokenStr.trim().split(/\s+/)) {
+    if (tk === "u") u = true;
+    else if (tk.startsWith("color=")) color = tk.slice(6);
+    else if (tk.startsWith("font=")) font = tk.slice(5);
+    else if (tk.startsWith("bg=")) bg = tk.slice(3);
+  }
+  let out = inner;
+  const styles: string[] = [];
+  if (color && COLOR_OK(color)) styles.push(`color:${color}`);
+  if (font && FONT_KEYS.has(font)) styles.push(`font-family:var(--font-${font})`);
+  if (styles.length) out = `<span style="${styles.join(";")}">${out}</span>`;
+  if (bg) out = COLOR_OK(bg) ? `<mark style="background:${bg}">${out}</mark>` : `<mark>${out}</mark>`;
+  if (u) out = `<u>${out}</u>`;
+  return out;
 }
 
 /** URL-safe id derived from heading text (used for TOC anchors). */
@@ -50,6 +76,14 @@ function inline(text: string, ctx?: RenderCtx): string {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/==([^=]+)==/g, "<mark>$1</mark>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>")
+    .replace(/\^([^^]+)\^/g, "<sup>$1</sup>")
+    .replace(/~([^~]+)~/g, "<sub>$1</sub>")
+    // Controlled `[text]{tokens}` attribute syntax (values validated, no raw
+    // HTML): `font=key` `color=val` `bg=val` `u`. Combined into one wrapper so
+    // multiple inline styles never need nested brackets.
+    .replace(/\[([^\]]+)\]\{([^}]*)\}/g, (_m, inner: string, tokenStr: string) => bracketAttrs(inner, tokenStr))
     // Images (must run before links — same bracket syntax with a leading `!`).
     .replace(
       /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g,
@@ -162,48 +196,81 @@ function splitColumns(lines: string[]): string[][] {
   return cols.length ? cols : [lines];
 }
 
+/** Parse a directive arg string into positional text + `key=value` options. */
+function parseDirectiveArgs(arg: string): { text: string; opts: Record<string, string> } {
+  const opts: Record<string, string> = {};
+  const words: string[] = [];
+  const re = /([a-zA-Z][\w-]*)=("[^"]*"|\S+)|("[^"]*"|\S+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(arg))) {
+    if (m[1]) opts[m[1].toLowerCase()] = (m[2] ?? "").replace(/^"|"$/g, "");
+    else if (m[3]) words.push(m[3].replace(/^"|"$/g, ""));
+  }
+  return { text: words.join(" "), opts };
+}
+
+const alignClass = (opts: Record<string, string>) => (opts.align ? ` md-align-${opts.align}` : "");
+
 function renderDirective(type: string, arg: string, lines: string[], ctx?: RenderCtx): string {
+  const { text, opts } = parseDirectiveArgs(arg);
+
   if (CALLOUT_TYPES.has(type)) {
-    const title = arg || CALLOUT_TITLES[type] || "Note";
+    const title = text || CALLOUT_TITLES[type] || "Note";
+    const icon = opts.icon ? `${escapeHtml(opts.icon)} ` : "";
     return (
-      `<aside class="callout callout-${type}">` +
-      `<p class="callout-title">${inline(title, ctx)}</p>` +
+      `<aside class="callout callout-${type}${alignClass(opts)}">` +
+      `<p class="callout-title">${icon}${inline(title, ctx)}</p>` +
       toHtml(lines.join("\n"), ctx) +
       `</aside>`
     );
   }
   if (type === "columns") {
     const cols = splitColumns(lines);
-    const inner = cols.map((c) => `<div class="md-column">${toHtml(c.join("\n"), ctx)}</div>`).join("");
-    return `<div class="md-columns" style="--cols:${cols.length}">${inner}</div>`;
+    const ratio = (opts.ratio ?? "").split(/[-:]/).map(Number).filter((n) => n > 0);
+    const valign = opts.valign === "center" ? "center" : opts.valign === "bottom" ? "flex-end" : "stretch";
+    const inner = cols
+      .map((c, i) => {
+        const flex = ratio[i] ? ` style="flex:${ratio[i]} 1 0"` : "";
+        return `<div class="md-column"${flex}>${toHtml(c.join("\n"), ctx)}</div>`;
+      })
+      .join("");
+    return `<div class="md-columns${alignClass(opts)}" style="align-items:${valign}">${inner}</div>`;
   }
   if (type === "titlecard") {
     const kv = parseKV(lines);
-    const name = kv.name || arg || "Untitled";
+    const name = kv.name || text || "Untitled";
     const art = kv.poster
       ? `<img class="md-titlecard-art" src="${escapeAttr(kv.poster)}" alt="" loading="lazy" />`
       : `<div class="md-titlecard-art md-titlecard-noart"></div>`;
     const meta = kv.meta ? `<p class="md-titlecard-meta">${escapeHtml(kv.meta)}</p>` : "";
     const rating = kv.rating ? `<span class="md-titlecard-rating">★ ${escapeHtml(kv.rating)}</span>` : "";
     const body = `<div class="md-titlecard-body"><p class="md-titlecard-name">${escapeHtml(name)}</p>${meta}${rating}</div>`;
+    const cls = `md-titlecard${alignClass(opts)}`;
     return kv.href
-      ? `<a class="md-titlecard" href="${escapeAttr(kv.href)}">${art}${body}</a>`
-      : `<div class="md-titlecard">${art}${body}</div>`;
+      ? `<a class="${cls}" href="${escapeAttr(kv.href)}">${art}${body}</a>`
+      : `<div class="${cls}">${art}${body}</div>`;
   }
   if (type === "proscons") {
     const pros = lines.filter((l) => /^\+\s/.test(l.trim())).map((l) => l.trim().slice(2));
     const cons = lines.filter((l) => /^-\s/.test(l.trim())).map((l) => l.trim().slice(2));
     const list = (items: string[], cls: string, mark: string) =>
       items.length ? `<ul class="${cls}">${items.map((x) => `<li>${mark} ${inline(x, ctx)}</li>`).join("")}</ul>` : "";
-    return `<div class="md-proscons">${list(pros, "md-pros", "＋")}${list(cons, "md-cons", "－")}</div>`;
+    return `<div class="md-proscons${alignClass(opts)}">${list(pros, "md-pros", "＋")}${list(cons, "md-cons", "－")}</div>`;
   }
   if (type === "rating") {
-    const m = /([\d.]+)/.exec(arg);
-    const score = m ? m[1] : arg;
-    return `<div class="md-rating"><span class="md-rating-score">${escapeHtml(score)}</span><span class="md-rating-max">/10</span></div>`;
+    const m = /([\d.]+)/.exec(text);
+    const score = m ? m[1] : text;
+    const max = opts.max || "10";
+    if (opts.style === "stars") {
+      const maxN = Math.max(1, Math.round(Number(max) || 5));
+      const filled = Math.round(Number(score) || 0);
+      const stars = "★".repeat(Math.min(filled, maxN)) + "☆".repeat(Math.max(0, maxN - filled));
+      return `<div class="md-rating md-rating-stars${alignClass(opts)}">${stars}</div>`;
+    }
+    return `<div class="md-rating${alignClass(opts)}"><span class="md-rating-score">${escapeHtml(score)}</span><span class="md-rating-max">/${escapeHtml(max)}</span></div>`;
   }
   if (type === "watch") {
-    return `<p class="md-watch"><span class="md-watch-label">Where to watch</span> ${inline(arg, ctx)}</p>`;
+    return `<p class="md-watch${alignClass(opts)}"><span class="md-watch-label">Where to watch</span> ${inline(text, ctx)}</p>`;
   }
   if (type === "figure") {
     const imgLine = lines.find((l) => /!\[[^\]]*\]\(/.test(l));
@@ -212,7 +279,58 @@ function renderDirective(type: string, arg: string, lines: string[], ctx?: Rende
       .join(" ")
       .trim();
     const img = imgLine ? inline(imgLine.trim(), ctx) : "";
-    return `<figure class="md-figure">${img}${caption ? `<figcaption>${inline(caption, ctx)}</figcaption>` : ""}</figure>`;
+    const cls = [
+      "md-figure",
+      opts.size ? `md-size-${opts.size}` : "",
+      opts.align ? `md-align-${opts.align}` : "",
+      opts.rounded ? "md-rounded" : "",
+      opts.border ? "md-bordered" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return `<figure class="${cls}">${img}${caption ? `<figcaption>${inline(caption, ctx)}</figcaption>` : ""}</figure>`;
+  }
+  if (type === "button") {
+    const label = opts.label || text || "Button";
+    const href = opts.href || "#";
+    const safeHref = /^(https?:\/\/|\/)/.test(href) ? href : "#";
+    const style = opts.style === "ghost" ? "ghost" : "primary";
+    const ext = /^https?:/i.test(safeHref) ? ' target="_blank" rel="noopener noreferrer"' : "";
+    return `<a class="md-button md-button-${style}${alignClass(opts)}" href="${escapeAttr(safeHref)}"${ext}>${escapeHtml(label)}</a>`;
+  }
+  if (type === "spacer") {
+    const size = ["sm", "md", "lg", "xl"].includes(opts.size) ? opts.size : "md";
+    return `<div class="md-spacer md-spacer-${size}" aria-hidden="true"></div>`;
+  }
+  if (type === "pullquote") {
+    const cite = opts.by || opts.attribution ? `<cite>— ${escapeHtml(opts.by || opts.attribution)}</cite>` : "";
+    return `<blockquote class="md-pullquote${alignClass(opts)}">${toHtml(lines.join("\n"), ctx)}${cite}</blockquote>`;
+  }
+  if (type === "details" || type === "accordion") {
+    const summary = text || "Details";
+    const open = opts.open ? " open" : "";
+    return `<details class="md-details"${open}><summary>${inline(summary, ctx)}</summary>${toHtml(lines.join("\n"), ctx)}</details>`;
+  }
+  if (type === "gallery") {
+    const imgs = lines
+      .filter((l) => /!\[[^\]]*\]\(/.test(l))
+      .map((l) => inline(l.trim(), ctx))
+      .join("");
+    return `<div class="md-gallery">${imgs}</div>`;
+  }
+  if (type === "embed") {
+    const url = opts.url || text;
+    const frame = (src: string) =>
+      `<div class="md-embed"><iframe src="${escapeAttr(src)}" loading="lazy" allow="encrypted-media; clipboard-write" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" title="Embedded content"></iframe></div>`;
+    let m: RegExpExecArray | null;
+    if ((m = /open\.spotify\.com\/(track|album|playlist|episode|show)\/([\w]+)/.exec(url)))
+      return frame(`https://open.spotify.com/embed/${m[1]}/${m[2]}`);
+    if (/^https:\/\/codepen\.io\/[\w-]+\/pen\/[\w-]+/.test(url))
+      return frame(url.replace("/pen/", "/embed/"));
+    const video = videoEmbed(url);
+    if (video) return video;
+    if (/^https:\/\//.test(url)) return frame(url);
+    return `<p class="md-watch">${inline(text, ctx)}</p>`;
   }
   // Unknown directive — render its body in a neutral callout so nothing is lost.
   return `<aside class="callout"><p class="callout-title">${escapeHtml(type)}</p>${toHtml(lines.join("\n"), ctx)}</aside>`;

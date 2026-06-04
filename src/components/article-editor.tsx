@@ -11,6 +11,8 @@ import { RichEditor } from "@/components/rich-editor";
 import { ScoreBadge } from "@/components/review";
 import { Quote, Table, Rule, ImageIcon } from "@/components/icons";
 import { slugify } from "@/lib/utils";
+import { parseTheme, themeStyle, themeWidthClass, themeFontClass, type ArticleTheme } from "@/lib/article-theme";
+import { FONT_OPTIONS, FONT_GROUPS } from "@/lib/article-fonts";
 
 const TEMPLATES: Record<"review" | "list", string> = {
   review: "## The setup\n\nWhat it's about, no spoilers.\n\n## What works\n\n\n\n## What doesn't\n\n\n\n## The verdict\n\nWho should watch it.",
@@ -23,6 +25,15 @@ const input =
 const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 
 export type StaffOption = { id: string; display_name: string };
+
+/** One-click theme looks for the Theme panel. */
+const THEME_PRESETS: { name: string; theme: ArticleTheme }[] = [
+  { name: "Default", theme: {} },
+  { name: "Editorial", theme: { headingFont: "playfair", bodyFont: "lora", width: "wide", dropcap: true } },
+  { name: "Bold", theme: { headingFont: "oswald", accent: "#f87171" } },
+  { name: "Classic", theme: { headingFont: "eb-garamond", bodyFont: "merriweather" } },
+  { name: "Terminal", theme: { headingFont: "jetbrains-mono", bodyFont: "jetbrains-mono", accent: "#34d399" } },
+];
 
 /** A collapsible section in the settings drawer (progressive disclosure). */
 function Section({
@@ -111,6 +122,7 @@ export function ArticleEditor({
   // "rich" = WYSIWYG (default); "write" = raw markdown for power users.
   const [tab, setTab] = useState<"rich" | "write">("rich");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState<ArticleTheme>(parseTheme(article?.theme));
   const [uploadingHero, setUploadingHero] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -394,6 +406,11 @@ export function ArticleEditor({
     },
   ];
 
+  const setThemeOpt = (patch: Partial<ArticleTheme>) => {
+    setTheme((t) => ({ ...t, ...patch }));
+    onFormInput();
+  };
+
   const statusText = conflict
     ? "Edited elsewhere — reload before saving"
     : saving
@@ -414,6 +431,7 @@ export function ArticleEditor({
       }}
     >
       <input type="hidden" name="baseUpdatedAt" value={baseUpdatedAt} />
+      <input type="hidden" name="theme" value={JSON.stringify(theme)} />
       {articleId && <input type="hidden" name="currentId" value={articleId} />}
       {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
 
@@ -432,7 +450,7 @@ export function ArticleEditor({
       {state?.error && <p className="mb-4 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-gold">{state.error}</p>}
 
       {/* ─────── The whole page IS the live article ─────── */}
-      <div className="mx-auto w-full min-w-0 max-w-3xl">
+      <div className={`mx-auto w-full min-w-0 ${themeWidthClass(theme)} ${themeFontClass(theme)}`} style={themeStyle(theme)}>
           {/* Compact AI assist */}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">✨ AI</span>
@@ -777,6 +795,88 @@ export function ArticleEditor({
               </div>
             </Section>
           )}
+
+          {/* Theme */}
+          <Section title="Theme">
+            {/* Presets — one click sets a coordinated look. */}
+            <div>
+              <span className={label}>Presets</span>
+              <div className="flex flex-wrap gap-2">
+                {THEME_PRESETS.map((p) => (
+                  <button key={p.name} type="button" onClick={() => { setTheme(p.theme); onFormInput(); }} className="rounded-full border border-line px-3 py-1 text-xs font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright">
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className={label}>Accent color</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {["#a78bfa", "#f87171", "#34d399", "#fbbf24", "#60a5fa", "#fb7185"].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setThemeOpt({ accent: c })}
+                    className={`h-6 w-6 rounded-full border ${theme.accent === c ? "border-snow" : "border-line"}`}
+                    style={{ background: c }}
+                    title={c}
+                  />
+                ))}
+                <input type="color" value={theme.accent ?? "#a78bfa"} onChange={(e) => setThemeOpt({ accent: e.target.value })} className="h-6 w-6 cursor-pointer rounded-full border border-line bg-transparent p-0" title="Custom accent" />
+                <button type="button" onClick={() => setThemeOpt({ accent: undefined })} className="text-xs text-muted hover:text-accent-bright">Default</button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className={label}>Heading font
+                <select value={theme.headingFont ?? ""} onChange={(e) => setThemeOpt({ headingFont: e.target.value || undefined })} className={input}>
+                  <option value="">Default (Archivo)</option>
+                  {FONT_GROUPS.map((g) => (
+                    <optgroup key={g} label={g}>
+                      {FONT_OPTIONS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <label className={label}>Body font
+                <select value={theme.bodyFont ?? ""} onChange={(e) => setThemeOpt({ bodyFont: e.target.value || undefined })} className={input}>
+                  <option value="">Default (Inter)</option>
+                  {FONT_GROUPS.map((g) => (
+                    <optgroup key={g} label={g}>
+                      {FONT_OPTIONS.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <label className={label}>Width
+                <select value={theme.width ?? "standard"} onChange={(e) => setThemeOpt({ width: e.target.value === "wide" ? "wide" : undefined })} className={input}>
+                  <option value="standard">Standard</option>
+                  <option value="wide">Wide</option>
+                </select>
+              </label>
+              <label className={label}>Hero
+                <select value={theme.hero ?? "standard"} onChange={(e) => setThemeOpt({ hero: e.target.value === "standard" ? undefined : (e.target.value as ArticleTheme["hero"]) })} className={input}>
+                  <option value="standard">Standard</option>
+                  <option value="full">Full-bleed</option>
+                  <option value="gradient">Gradient</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-[#cdcdd4]">
+              <input type="checkbox" checked={Boolean(theme.dropcap)} onChange={(e) => setThemeOpt({ dropcap: e.target.checked || undefined })} className="h-4 w-4 accent-grape" />
+              Drop cap on the opening paragraph
+            </label>
+
+            {/* Live font preview — h2 picks up the heading font, the prose p the body font */}
+            <div className={`rounded-xl border border-line bg-panel2 p-3 ${themeFontClass(theme)}`} style={themeStyle(theme)}>
+              <h2 className="m-0 text-xl font-bold text-snow">Aa — Headline preview</h2>
+              <div className="prose-article mt-1">
+                <p className="m-0 text-sm text-muted">The quick brown fox jumps over the lazy dog.</p>
+              </div>
+            </div>
+          </Section>
 
           {/* Advanced */}
           <Section title="Advanced">

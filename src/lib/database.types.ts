@@ -73,6 +73,7 @@ export interface Article {
   published_at: string | null;
   scheduled_at: string | null;
   deleted_at: string | null;
+  theme: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }

@@ -8,6 +8,16 @@ import { requireRole, requireProfile, isStaff } from "@/lib/dal";
 import { TAGS } from "@/lib/queries";
 import { slugify, readingMinutes, excerpt } from "@/lib/utils";
 import { uniqueSlug, importChannelVideos } from "@/lib/articles-core";
+import { parseTheme } from "@/lib/article-theme";
+
+function themeFromForm(raw: string | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    return parseTheme(JSON.parse(raw)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
 
 export type ArticleFormState =
   | { error?: string; fieldErrors?: Record<string, string[]> }
@@ -42,6 +52,7 @@ const ArticleSchema = z.object({
   tags: z.string().optional(),
   authorId: z.string().uuid().optional().or(z.literal("")),
   baseUpdatedAt: z.string().optional().or(z.literal("")),
+  theme: z.string().optional(),
 });
 
 /** Upsert tags by name and replace an article's tag set. */
@@ -123,6 +134,7 @@ export async function saveArticle(
     tags: formData.get("tags") ?? undefined,
     authorId: formData.get("authorId") ?? "",
     baseUpdatedAt: formData.get("baseUpdatedAt") ?? "",
+    theme: formData.get("theme") ?? undefined,
   });
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
@@ -221,6 +233,11 @@ export async function saveArticle(
     slug = data.slug;
     revalidateArticle(slug, (data as { category?: { slug?: string } }).category?.slug, profile.username);
   }
+
+  // Theme is written separately + best-effort: until migration 0021 adds the
+  // `theme` column this update no-ops (returns an error we ignore) rather than
+  // breaking the core save. Once the column exists, it persists.
+  await supabase.from("articles").update({ theme: themeFromForm(p.theme) }).eq("id", id);
 
   // Sync collection membership (replace the set).
   await supabase.from("article_collections").delete().eq("article_id", id);

@@ -13,7 +13,35 @@ export type Mark =
   | { type: "bold" }
   | { type: "italic" }
   | { type: "code" }
+  | { type: "strike" }
+  | { type: "underline" }
+  | { type: "subscript" }
+  | { type: "superscript" }
+  | { type: "highlight"; attrs?: { color?: string | null } }
+  | { type: "textStyle"; attrs: { color?: string; fontFamily?: string } }
   | { type: "link"; attrs: { href: string; target: string; rel: string } };
+
+/** Parse a `[text]{font= color= bg= u}` token string into marks. */
+function bracketMarks(tokenStr: string): Mark[] {
+  let color = "";
+  let font = "";
+  let bg = "";
+  let u = false;
+  for (const tk of tokenStr.trim().split(/\s+/)) {
+    if (tk === "u") u = true;
+    else if (tk.startsWith("color=")) color = tk.slice(6);
+    else if (tk.startsWith("font=")) font = tk.slice(5);
+    else if (tk.startsWith("bg=")) bg = tk.slice(3);
+  }
+  const marks: Mark[] = [];
+  if (u) marks.push({ type: "underline" });
+  if (bg) marks.push({ type: "highlight", attrs: { color: bg } });
+  const ts: { color?: string; fontFamily?: string } = {};
+  if (color) ts.color = color;
+  if (font) ts.fontFamily = `var(--font-${font})`;
+  if (ts.color || ts.fontFamily) marks.push({ type: "textStyle", attrs: ts });
+  return marks;
+}
 
 export type InlineNode = { type: "text"; text: string; marks?: Mark[] };
 
@@ -29,7 +57,12 @@ export type RawKind =
   | "titlecard"
   | "proscons"
   | "rating"
-  | "watch";
+  | "watch"
+  | "button"
+  | "accordion"
+  | "pullquote"
+  | "spacer"
+  | "gallery";
 
 export type BlockNode =
   | { type: "heading"; attrs: { level: 2 | 3 }; content: InlineNode[] }
@@ -55,6 +88,11 @@ const INLINE: { re: RegExp; marks: (m: RegExpExecArray) => Mark[]; inner: (m: Re
   { re: /`([^`]+)`/, marks: () => [{ type: "code" }], inner: (m) => m[1] },
   { re: /\*\*([^*]+)\*\*/, marks: () => [{ type: "bold" }], inner: (m) => m[1] },
   { re: /\*([^*]+)\*/, marks: () => [{ type: "italic" }], inner: (m) => m[1] },
+  { re: /==([^=]+)==/, marks: () => [{ type: "highlight" }], inner: (m) => m[1] },
+  { re: /~~([^~]+)~~/, marks: () => [{ type: "strike" }], inner: (m) => m[1] },
+  { re: /\^([^^]+)\^/, marks: () => [{ type: "superscript" }], inner: (m) => m[1] },
+  { re: /~([^~]+)~/, marks: () => [{ type: "subscript" }], inner: (m) => m[1] },
+  { re: /\[([^\]]+)\]\{([^}]*)\}/, marks: (m) => bracketMarks(m[2]), inner: (m) => m[1] },
   {
     re: /\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]*)\)/,
     marks: (m) => [{ type: "link", attrs: { href: m[2], target: /^https?:/i.test(m[2]) ? "_blank" : "_self", rel: "noopener noreferrer" } }],
@@ -96,6 +134,24 @@ export function serializeInline(nodes: InlineNode[] | undefined): string {
       const marks = n.marks ?? [];
       const has = (k: Mark["type"]) => marks.some((m) => m.type === k);
       if (has("code")) t = "`" + t + "`";
+      // Combined bracket attributes (underline / font / color / highlight-color)
+      // → one `[text]{…}` wrapper, so multiple styles never nest brackets.
+      const ts = marks.find((m) => m.type === "textStyle");
+      const hl = marks.find((m) => m.type === "highlight");
+      const hlColor = hl && hl.type === "highlight" ? hl.attrs?.color : undefined;
+      const tokens: string[] = [];
+      if (has("underline")) tokens.push("u");
+      if (ts && ts.type === "textStyle" && ts.attrs?.fontFamily) {
+        const k = /--font-([\w-]+)/.exec(ts.attrs.fontFamily)?.[1];
+        if (k) tokens.push("font=" + k);
+      }
+      if (ts && ts.type === "textStyle" && ts.attrs?.color) tokens.push("color=" + ts.attrs.color);
+      if (hlColor) tokens.push("bg=" + hlColor);
+      if (tokens.length) t = "[" + t + "]{" + tokens.join(" ") + "}";
+      if (hl && !hlColor) t = "==" + t + "==";
+      if (has("superscript")) t = "^" + t + "^";
+      if (has("subscript")) t = "~" + t + "~";
+      if (has("strike")) t = "~~" + t + "~~";
       if (has("italic")) t = "*" + t + "*";
       if (has("bold")) t = "**" + t + "**";
       const link = marks.find((m) => m.type === "link");
@@ -122,6 +178,13 @@ const DIRECTIVE_KIND: Record<string, RawKind> = {
   rating: "rating",
   watch: "watch",
   figure: "image",
+  button: "button",
+  details: "accordion",
+  accordion: "accordion",
+  pullquote: "pullquote",
+  spacer: "spacer",
+  gallery: "gallery",
+  embed: "embed",
 };
 const FOOTNOTE_DEF = /^\[\^[^\]]+\]:\s+/;
 const FENCE = /^```/;

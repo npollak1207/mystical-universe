@@ -361,8 +361,55 @@ a.md-titlecard:hover { border-color: var(--color-accent); }
 .prose-article .md-watch-label { font-weight: 700; color: var(--color-snow); margin-right: 0.4rem; }
 
 .prose-article .md-figure { margin: 1.6rem 0; }
-.prose-article .md-figure img { margin: 0; }
+.prose-article .md-figure img { margin: 0; width: 100%; }
 .prose-article .md-figure figcaption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--color-muted); text-align: center; }
+
+/* Per-block options: alignment (needs a constrained width to be visible). */
+.prose-article .md-align-center { margin-left: auto; margin-right: auto; }
+.prose-article .md-align-left { margin-left: 0; margin-right: auto; }
+.prose-article .md-align-right { margin-left: auto; margin-right: 0; }
+
+/* Figure size + style options. */
+.prose-article .md-figure.md-size-s { max-width: 40%; }
+.prose-article .md-figure.md-size-m { max-width: 65%; }
+.prose-article .md-figure.md-size-l { max-width: 85%; }
+.prose-article .md-figure.md-size-full { max-width: 100%; }
+.prose-article .md-figure.md-rounded img { border-radius: 1rem; }
+.prose-article .md-figure.md-bordered img { border: 1px solid var(--color-line); }
+
+/* Star-style rating. */
+.prose-article .md-rating-stars { background: none; padding: 0; font-size: 1.5rem; letter-spacing: 0.1em; color: var(--color-accent-bright); }
+
+/* Button / CTA. */
+.prose-article .md-button { display: inline-block; margin: 0.4rem 0; padding: 0.6rem 1.3rem; border-radius: 999px; font-weight: 700; text-decoration: none; transition: transform 0.1s, background 0.15s; }
+.prose-article .md-button-primary { background: var(--color-accent); color: #fff; }
+.prose-article .md-button-primary:hover { background: var(--color-accent-bright); transform: translateY(-1px); }
+.prose-article .md-button-ghost { border: 1px solid var(--color-line); color: var(--color-snow); }
+.prose-article .md-button-ghost:hover { border-color: var(--color-accent); color: var(--color-accent-bright); }
+
+/* Spacer. */
+.prose-article .md-spacer-sm { height: 1rem; }
+.prose-article .md-spacer-md { height: 2rem; }
+.prose-article .md-spacer-lg { height: 3.5rem; }
+.prose-article .md-spacer-xl { height: 5.5rem; }
+
+/* Pull-quote. */
+.prose-article .md-pullquote { border: 0; border-left: 0; padding: 0.5rem 0; margin: 2rem 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.3; font-weight: 700; color: var(--color-snow); text-align: center; }
+.prose-article .md-pullquote cite { display: block; margin-top: 0.6rem; font-size: 0.9rem; font-weight: 500; font-style: normal; color: var(--color-muted); }
+
+/* Accordion (native details). */
+.prose-article .md-details { border: 1px solid var(--color-line); border-radius: 0.75rem; padding: 0.4rem 1rem; margin: 1.4rem 0; background: var(--color-panel); }
+.prose-article .md-details > summary { cursor: pointer; font-weight: 700; color: var(--color-snow); padding: 0.5rem 0; list-style: none; }
+.prose-article .md-details > summary::-webkit-details-marker { display: none; }
+.prose-article .md-details[open] > summary { border-bottom: 1px solid var(--color-line); margin-bottom: 0.6rem; }
+
+/* Gallery. */
+.prose-article .md-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; margin: 1.6rem 0; }
+.prose-article .md-gallery img { margin: 0; aspect-ratio: 1; object-fit: cover; height: 100%; width: 100%; }
+
+/* Embeds (Spotify / CodePen / iframe). */
+.prose-article .md-embed { position: relative; margin: 1.6rem 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--color-line); min-height: 152px; }
+.prose-article .md-embed iframe { width: 100%; min-height: 352px; border: 0; display: block; }
 
 /* Footnotes. */
 .prose-article .footnote-ref { font-size: 0.7em; line-height: 0; }
@@ -546,6 +593,17 @@ a.md-titlecard:hover { border-color: var(--color-accent); }
   padding: 0.1rem 0.6rem;
   line-height: 1.4;
 }
+
+/* Article fonts (theme): body font targets running text, heading font targets
+   the title (h1 / canvas title) + section headings. The CSS vars are set inline
+   per-article (themeStyle); the marker class scopes them so other pages aren't
+   affected. Each falls back to the site default when its var is unset. */
+.article-fonts .prose-article :is(p, li, blockquote) { font-family: var(--article-body-font, var(--font-sans)); }
+.article-fonts :is(h1, h2, h3, .canvas-input) { font-family: var(--article-head-font, var(--font-display)); }
+
+/* Inline highlight + strikethrough. */
+.prose-article mark { background: var(--color-accent-soft); color: var(--color-snow); padding: 0.05em 0.2em; border-radius: 0.2em; }
+.prose-article del, .prose-article s { color: var(--color-muted); }
 
 /* Spoiler: blurred until hovered/focused. */
 .spoiler {

@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { getArticleBySlug, getRelatedArticles, getAdjacentArticles } from "@/lib/queries";
 import { Markdown, TableOfContents } from "@/components/markdown";
+import { parseTheme, themeStyle, themeWidthClass, themeFontClass } from "@/lib/article-theme";
 import { ArticleCard } from "@/components/article-card";
 import { ShareButtons } from "@/components/share-buttons";
 import { YoutubeEmbed } from "@/components/youtube-embed";
@@ -60,14 +61,14 @@ export async function generateMetadata({
 
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      {/* Cached article shell — renders instantly from cache on navigation. */}
-      <Suspense fallback={<ReaderSkeleton />}>
-        {params.then(({ slug }) => (
-          <ArticleBody slug={slug} />
-        ))}
-      </Suspense>
-    </article>
+    // Cached article shell — renders instantly from cache on navigation. The
+    // <article> wrapper (with its theme-driven width/accent/font) lives inside
+    // ArticleBody since it needs the fetched article's theme.
+    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-10 sm:px-6"><ReaderSkeleton /></div>}>
+      {params.then(({ slug }) => (
+        <ArticleBody slug={slug} />
+      ))}
+    </Suspense>
   );
 }
 
@@ -88,9 +89,17 @@ async function ArticleBody({ slug }: { slug: string }) {
 
   const url = `${SITE_URL}/article/${article.slug}`;
   const image = article.hero_image_url ?? `${url}/opengraph-image`;
+  const theme = parseTheme(article.theme);
+  const heroClass =
+    theme.hero === "full"
+      ? "relative my-7 -mx-4 aspect-[21/9] overflow-hidden border-y border-line sm:-mx-6"
+      : "relative my-7 aspect-[16/9] overflow-hidden rounded-2xl border border-line";
 
   return (
-    <>
+    <article
+      className={`mx-auto px-4 py-10 sm:px-6 ${themeWidthClass(theme)} ${themeFontClass(theme)}`}
+      style={themeStyle(theme)}
+    >
       <ReadingProgress />
       <ViewTracker slug={slug} />
 
@@ -188,7 +197,7 @@ async function ArticleBody({ slug }: { slug: string }) {
       </header>
 
       {article.hero_image_url && !article.youtube_video_id && (
-        <div className="relative my-7 aspect-[16/9] overflow-hidden rounded-2xl border border-line">
+        <div className={heroClass}>
           <Image
             src={article.hero_image_url}
             alt={article.title}
@@ -197,6 +206,7 @@ async function ArticleBody({ slug }: { slug: string }) {
             className="object-cover"
             priority
           />
+          {theme.hero === "gradient" && <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />}
         </div>
       )}
 
@@ -210,7 +220,7 @@ async function ArticleBody({ slug }: { slug: string }) {
       <Markdown
         content={article.body}
         numbered={article.kind === "list"}
-        dropcap={article.kind === "standard"}
+        dropcap={theme.dropcap ?? article.kind === "standard"}
       />
 
       {article.tags.length > 0 && (
@@ -261,7 +271,7 @@ async function ArticleBody({ slug }: { slug: string }) {
       <Suspense fallback={<p className="mt-12 text-sm text-muted">Loading discussion…</p>}>
         <CommentSection articleId={article.id} />
       </Suspense>
-    </>
+    </article>
   );
 }
 

@@ -6,6 +6,12 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { Node, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
+import { Highlight } from "@tiptap/extension-highlight";
+import { TextStyle } from "@tiptap/extension-text-style";
+import { Color } from "@tiptap/extension-color";
+import { FontFamily } from "@tiptap/extension-font-family";
+import { Subscript } from "@tiptap/extension-subscript";
+import { Superscript } from "@tiptap/extension-superscript";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -14,7 +20,7 @@ import { markdownToHtml } from "@/components/markdown";
 import { SlashCommands } from "@/components/editor/slash-commands";
 import { ArticleLinkButton } from "@/components/editor/article-link-button";
 import { PALETTE_BLOCKS, PALETTE_MAP, BLOCK_GROUPS, TEMPLATES, BLOCK_DND_MIME } from "@/components/editor/blocks";
-import { TitleCardEditor, ImageEditor } from "@/components/editor/block-editors";
+import { TitleCardEditor, ImageEditor, BlockOptions, ColorMenu, FontMenu } from "@/components/editor/block-editors";
 import { uploadImageToMedia } from "@/lib/upload";
 import { ImageIcon, Video } from "@/components/icons";
 
@@ -46,10 +52,18 @@ const KIND_LABEL: Record<RawKind, string> = {
   proscons: "Pros & cons",
   rating: "Rating",
   watch: "Where to watch",
+  button: "Button",
+  accordion: "Accordion",
+  pullquote: "Pull-quote",
+  spacer: "Spacer",
+  gallery: "Gallery",
 };
+
+const HAS_OPTIONS = new Set<string>(["callout", "rating", "proscons", "watch"]);
 
 function RawBlockView({ node, updateAttributes, deleteNode }: NodeViewProps) {
   const [editing, setEditing] = useState(false);
+  const [showOpts, setShowOpts] = useState(false);
   const source = (node.attrs.source as string) ?? "";
   const kind = (node.attrs.kind as RawKind) ?? "code";
 
@@ -57,11 +71,19 @@ function RawBlockView({ node, updateAttributes, deleteNode }: NodeViewProps) {
     <NodeViewWrapper className="raw-block" contentEditable={false}>
       <div className="raw-block-bar">
         <span className="raw-block-kind">{KIND_LABEL[kind] ?? "Block"}</span>
+        {HAS_OPTIONS.has(kind) && (
+          <button type="button" onClick={() => setShowOpts((o) => !o)}>{showOpts ? "Hide options" : "Options"}</button>
+        )}
         <button type="button" onClick={() => setEditing((e) => !e)}>
           {editing ? "Done" : kind === "titlecard" || kind === "image" ? "Edit" : "Edit source"}
         </button>
         <button type="button" onClick={() => deleteNode()}>Remove</button>
       </div>
+      {showOpts && HAS_OPTIONS.has(kind) && (
+        <div className="border-b border-line p-3">
+          <BlockOptions kind={kind} source={source} onChange={(s) => updateAttributes({ source: s })} />
+        </div>
+      )}
       {editing ? (
         kind === "titlecard" ? (
           <div className="p-3"><TitleCardEditor source={source} onChange={(s) => updateAttributes({ source: s })} /></div>
@@ -149,8 +171,6 @@ export function RichEditor({ value, onChange }: { value: string; onChange: (mark
         heading: { levels: [2, 3] },
         codeBlock: false,
         horizontalRule: false,
-        strike: false,
-        underline: false,
         link: { openOnClick: false, autolink: false },
       }),
       Placeholder.configure({
@@ -158,6 +178,12 @@ export function RichEditor({ value, onChange }: { value: string; onChange: (mark
         placeholder: ({ node }) =>
           node.type.name === "heading" ? "Heading…" : "Write your story… or press / for blocks",
       }),
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      FontFamily,
+      Subscript,
+      Superscript,
       RawBlock,
       ColumnBlock,
       Column,
@@ -286,6 +312,12 @@ export function RichEditor({ value, onChange }: { value: string; onChange: (mark
         <button type="button" className={`${bm} ${editor.isActive("bold") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleBold().run()}><strong>B</strong></button>
         <button type="button" className={`${bm} ${editor.isActive("italic") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></button>
         <button type="button" className={`${bm} ${editor.isActive("code") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleCode().run()}><code>{"<>"}</code></button>
+        <button type="button" className={`${bm} ${editor.isActive("underline") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline"><u>U</u></button>
+        <button type="button" className={`${bm} ${editor.isActive("strike") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strikethrough"><s>S</s></button>
+        <button type="button" className={`${bm} ${editor.isActive("superscript") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript">x²</button>
+        <button type="button" className={`${bm} ${editor.isActive("subscript") ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript">x₂</button>
+        <ColorMenu editor={editor} />
+        <FontMenu editor={editor} />
         <span className="mx-0.5 h-4 w-px bg-line" />
         <button type="button" className={`${bm} ${editor.isActive("heading", { level: 2 }) ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
         <button type="button" className={`${bm} ${editor.isActive("heading", { level: 3 }) ? bmActive : ""}`} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</button>

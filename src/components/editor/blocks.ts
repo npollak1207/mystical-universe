@@ -67,6 +67,12 @@ export const PALETTE_BLOCKS: PaletteBlock[] = [
   { key: "code", title: "Code", icon: "</>", group: "Structure", content: rawBlock("code", "```\ncode\n```"), preview: "```\ncode\n```" },
   { key: "divider", title: "Divider", icon: "—", group: "Structure", content: rawBlock("hr", "---"), preview: "---" },
   { key: "footnote", title: "Footnote", icon: "†", group: "Structure", content: rawBlock("footnote", "[^1]: Your note here."), preview: "Text[^1]\n\n[^1]: A note." },
+  { key: "button", title: "Button", icon: "⬢", group: "Structure", content: rawBlock("button", ':::button label="Watch now" href=/watch style=primary\n:::'), preview: ':::button label="Watch now" href=/watch style=primary\n:::' },
+  { key: "accordion", title: "Accordion", icon: "▸", group: "Structure", content: rawBlock("accordion", ":::details A question or section\nHidden content goes here.\n:::"), preview: ":::details A question or section\nHidden content goes here.\n:::" },
+  { key: "pullquote", title: "Pull-quote", icon: "❞", group: "Structure", content: rawBlock("pullquote", ':::pullquote by="Source"\nA striking line worth pulling out.\n:::'), preview: ':::pullquote by="Source"\nA striking line worth pulling out.\n:::' },
+  { key: "spacer", title: "Spacer", icon: "⇕", group: "Structure", content: rawBlock("spacer", ":::spacer size=md\n:::"), preview: "Above\n\n:::spacer size=lg\n:::\n\nBelow" },
+  { key: "gallery", title: "Gallery", icon: "▦", group: "Media", content: rawBlock("gallery", ":::gallery\n![](https://)\n![](https://)\n:::"), preview: ":::gallery\n![one](https://i/1.jpg)\n![two](https://i/2.jpg)\n:::" },
+  { key: "embed", title: "Embed", icon: "❖", group: "Media", content: rawBlock("embed", ":::embed url=\n:::"), preview: "Spotify / CodePen / YouTube / Vimeo URL." },
 ];
 
 export const PALETTE_MAP: Record<string, PaletteBlock> = Object.fromEntries(
