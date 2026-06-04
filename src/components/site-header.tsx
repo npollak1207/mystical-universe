@@ -79,7 +79,7 @@ async function AuthMenu() {
           Log in
         </Link>
         <Link href="/signup" className="btn-neon px-4 py-2 text-sm">
-          Sign in
+          Sign up
         </Link>
       </div>
     );
