@@ -1,0 +1,120 @@
+import Foundation
+import Supabase
+
+/// Client for the web app's thin server endpoints (`/api/m/*`) that wrap
+/// secret-bearing services: TMDB, GIFs, YouTube import, AI assist, push.
+/// Every request carries the user's Supabase access token as a Bearer.
+enum WebAPI {
+    struct APIError: Error { let message: String }
+
+    private static func accessToken() async -> String? {
+        try? await Supa.client.auth.session.accessToken
+    }
+
+    private static func request(_ path: String, method: String = "GET", body: Encodable? = nil) async throws -> Data {
+        guard let token = await accessToken() else { throw APIError(message: "Not signed in.") }
+        // Build the URL by string so query strings (?q=…) are preserved —
+        // URL.appendingPathComponent percent-escapes "?" and breaks routing.
+        let base = Config.apiBaseURL.absoluteString.hasSuffix("/")
+            ? String(Config.apiBaseURL.absoluteString.dropLast())
+            : Config.apiBaseURL.absoluteString
+        guard let url = URL(string: "\(base)/\(path)") else { throw APIError(message: "Bad URL.") }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONEncoder().encode(AnyEncodable(body))
+        }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "Request failed."
+            throw APIError(message: msg)
+        }
+        return data
+    }
+
+    // MARK: TMDB
+
+    static func tmdbSearch(query: String = "", tab: String = "trending") async throws -> [TmdbResult] {
+        var items = URLComponents()
+        items.queryItems = query.isEmpty ? [.init(name: "tab", value: tab)] : [.init(name: "q", value: query)]
+        let qs = items.percentEncodedQuery ?? ""
+        let path = "api/m/tmdb/search\(qs.isEmpty ? "" : "?\(qs)")"
+        struct Resp: Decodable { let results: [TmdbResult] }
+        return try JSONDecoder().decode(Resp.self, from: try await request(path)).results
+    }
+
+    struct ImportedTitle: Decodable { let id: String; let slug: String }
+
+    @discardableResult
+    static func tmdbImport(tmdbId: Int, mediaType: String) async throws -> ImportedTitle {
+        struct Body: Encodable { let tmdbId: Int; let mediaType: String }
+        let data = try await request("api/m/tmdb/import", method: "POST", body: Body(tmdbId: tmdbId, mediaType: mediaType))
+        return try JSONDecoder().decode(ImportedTitle.self, from: data)
+    }
+
+    // MARK: GIFs
+
+    static func gifSearch(_ query: String) async throws -> [GifHit] {
+        let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        struct Resp: Decodable { let gifs: [GifHit] }
+        return try JSONDecoder().decode(Resp.self, from: try await request("api/m/gifs?q=\(q)")).gifs
+    }
+
+    // MARK: YouTube import
+
+    @discardableResult
+    static func youtubeImport(channelId: String? = nil) async throws -> Int {
+        struct Body: Encodable { let channelId: String? }
+        struct Resp: Decodable { let created: Int }
+        let data = try await request("api/m/youtube-import", method: "POST", body: Body(channelId: channelId))
+        return try JSONDecoder().decode(Resp.self, from: data).created
+    }
+
+    // MARK: AI assist
+
+    static func aiAssist(task: String, title: String = "", body: String = "", text: String = "") async throws -> String {
+        struct Body: Encodable { let task: String; let title: String; let body: String; let text: String }
+        struct Resp: Decodable { let result: String }
+        let data = try await request("api/m/ai", method: "POST", body: Body(task: task, title: title, body: body, text: text))
+        return try JSONDecoder().decode(Resp.self, from: data).result
+    }
+
+    // MARK: Push
+
+    static func registerPush(token: String) async {
+        struct Body: Encodable { let token: String; let platform: String }
+        _ = try? await request("api/m/push/register", method: "POST", body: Body(token: token, platform: "ios"))
+    }
+
+    static func unregisterPush(token: String) async {
+        _ = try? await request("api/m/push/register?token=\(token)", method: "DELETE")
+    }
+}
+
+/// TMDB search result (mirrors the web `TmdbResult`).
+struct TmdbResult: Codable, Identifiable, Hashable {
+    let tmdbId: Int
+    let mediaType: String
+    let name: String
+    let year: Int?
+    let posterUrl: String?
+    let rating: Double?
+    let overview: String
+    var id: Int { tmdbId }
+}
+
+struct GifHit: Codable, Identifiable, Hashable {
+    let id: String
+    let url: String
+    let preview: String
+    let alt: String
+}
+
+/// Type-erasing wrapper so `request` can take any Encodable body.
+private struct AnyEncodable: Encodable {
+    private let encodeFn: (Encoder) throws -> Void
+    init(_ wrapped: Encodable) { encodeFn = wrapped.encode }
+    func encode(to encoder: Encoder) throws { try encodeFn(encoder) }
+}
