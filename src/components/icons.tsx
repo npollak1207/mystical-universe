@@ -159,3 +159,57 @@ export function Bell({ className }: IconProps) {
     </svg>
   );
 }
+
+export function Smile({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <path d="M9 9h.01M15 9h.01" />
+    </svg>
+  );
+}
+
+export function Gif({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M11 9.5A2.5 2.5 0 0 0 6.5 12 2.5 2.5 0 0 0 11 14v-2H9.5M13.5 9v6M16 9h3.5M16 12h3" />
+    </svg>
+  );
+}
+
+export function Clock({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+export function Globe({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />
+    </svg>
+  );
+}
+
+export function Video({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <rect width="14" height="14" x="2" y="5" rx="2" />
+      <path d="m22 8-6 4 6 4z" />
+    </svg>
+  );
+}
+
+export function Plus({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}

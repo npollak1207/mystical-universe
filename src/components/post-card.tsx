@@ -24,23 +24,32 @@ function hostOf(url: string): string {
   }
 }
 
-/** 1–4 image grid (falls back to the legacy single image_url). */
+/** 1–4 image grid (falls back to the legacy single image_url), with alt text. */
 function PostImages({ post }: { post: PostWithContext }) {
   const imgs = post.image_urls?.length ? post.image_urls : post.image_url ? [post.image_url] : [];
   if (imgs.length === 0) return null;
+  const altOf = (i: number) => post.image_alts?.[i] || "";
   if (imgs.length === 1) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={imgs[0]} alt="" className="mt-2 max-h-96 w-full rounded-xl border border-line object-cover" />
+      <img src={imgs[0]} alt={altOf(0)} className="mt-2 max-h-96 w-full rounded-xl border border-line object-cover" />
     );
   }
   return (
     <div className="mt-2 grid grid-cols-2 gap-1 overflow-hidden rounded-xl border border-line">
       {imgs.map((u, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} src={u} alt="" className={`h-44 w-full object-cover ${imgs.length === 3 && i === 0 ? "col-span-2" : ""}`} />
+        <img key={i} src={u} alt={altOf(i)} className={`h-44 w-full object-cover ${imgs.length === 3 && i === 0 ? "col-span-2" : ""}`} />
       ))}
     </div>
+  );
+}
+
+/** Inline video player for posts that carry an uploaded video. */
+function PostVideo({ post }: { post: PostWithContext }) {
+  if (!post.video_url) return null;
+  return (
+    <video src={post.video_url} controls playsInline className="mt-2 max-h-96 w-full rounded-xl border border-line bg-black" />
   );
 }
 
@@ -90,10 +99,15 @@ export function PostCard({
   post,
   signedIn,
   canDelete,
+  onReplyClick,
+  replyActive,
 }: {
   post: PostWithContext;
   signedIn: boolean;
   canDelete: boolean;
+  /** When provided, the reply control opens an inline composer instead of linking to the post page. */
+  onReplyClick?: () => void;
+  replyActive?: boolean;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(post.viewer_liked);
@@ -149,6 +163,13 @@ export function PostCard({
   }
 
   const when = formatDistanceToNowStrict(new Date(post.created_at), { addSuffix: false });
+  const scheduled = post.publish_at ? new Date(post.publish_at) > new Date() : false;
+  const replyNote =
+    post.reply_scope === "following"
+      ? "Accounts the author follows can reply"
+      : post.reply_scope === "mentioned"
+        ? "Only mentioned accounts can reply"
+        : null;
 
   return (
     <article className="border-b border-line p-4">
@@ -164,6 +185,11 @@ export function PostCard({
             <span className="text-muted">@{post.author.username}</span>
             <Link href={`/post/${post.id}`} className="text-muted hover:underline">· {when}</Link>
             {post.edited && <span className="text-xs text-muted">· edited</span>}
+            {scheduled && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-bright">
+                Scheduled
+              </span>
+            )}
 
             {/* Overflow menu */}
             <div className="relative ml-auto">
@@ -256,6 +282,7 @@ export function PostCard({
           )}
 
           <PostImages post={post} />
+          <PostVideo post={post} />
 
           {post.link_url && (
             <a
@@ -292,11 +319,20 @@ export function PostCard({
             </Link>
           )}
 
+          {replyNote && <p className="mt-2 text-xs text-muted">🔒 {replyNote}</p>}
+
           <div className="mt-3 flex items-center gap-6 text-sm text-muted">
-            <Link href={`/post/${post.id}`} className="flex items-center gap-1.5 hover:text-accent-bright" aria-label="Reply">
-              <Reply className="h-[18px] w-[18px]" />
-              {post.reply_count > 0 && <span className="tabular-nums">{post.reply_count}</span>}
-            </Link>
+            {onReplyClick ? (
+              <button type="button" onClick={onReplyClick} aria-label="Reply" aria-pressed={replyActive} className={`flex items-center gap-1.5 hover:text-accent-bright ${replyActive ? "text-accent-bright" : ""}`}>
+                <Reply className="h-[18px] w-[18px]" />
+                {post.reply_count > 0 && <span className="tabular-nums">{post.reply_count}</span>}
+              </button>
+            ) : (
+              <Link href={`/post/${post.id}`} className="flex items-center gap-1.5 hover:text-accent-bright" aria-label="Reply">
+                <Reply className="h-[18px] w-[18px]" />
+                {post.reply_count > 0 && <span className="tabular-nums">{post.reply_count}</span>}
+              </Link>
+            )}
             <button type="button" onClick={repost} className="flex items-center gap-1.5 hover:text-accent-bright" aria-label="Repost">
               <Repeat className="h-[18px] w-[18px]" />
               {reposts > 0 && <span className="tabular-nums">{reposts}</span>}

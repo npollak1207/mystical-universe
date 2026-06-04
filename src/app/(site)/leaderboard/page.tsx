@@ -16,7 +16,7 @@ export default function LeaderboardPage() {
         <span className="reel-accent" aria-hidden />
         Community leaderboard
       </h1>
-      <p className="mt-2 text-muted">Top members by karma — earned from comment upvotes and reactions.</p>
+      <p className="mt-2 text-muted">Top members by spotlight — earned when your posts, comments, and articles get likes, upvotes, and reactions from others.</p>
 
       <Suspense fallback={<div className="leader mt-8 h-96 rounded-2xl" />}>
         <Board />
@@ -48,9 +48,9 @@ async function Board() {
             </span>
             <span className="flex-none text-right">
               <span className="block font-display font-bold tabular-nums text-accent-bright">
-                {p.karma.toLocaleString()}
+                {p.spotlight.toLocaleString()}
               </span>
-              <span className="block text-[10px] uppercase tracking-wider text-muted">karma</span>
+              <span className="block text-[10px] uppercase tracking-wider text-muted">spotlight</span>
             </span>
           </Link>
         </li>

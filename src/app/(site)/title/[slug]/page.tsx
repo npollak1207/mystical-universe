@@ -7,7 +7,7 @@ import { getTitleBySlug, getArticlesByTitle, getSimilarTitles } from "@/lib/quer
 import { getCurrentProfile } from "@/lib/dal";
 import { getTitleRatingSummary, isWatched, getUserLists, getTitlePosts, getTitleRatingHistogram } from "@/lib/social";
 import { PostComposer } from "@/components/post-composer";
-import { PostCard } from "@/components/post-card";
+import { TitleDiscussion } from "@/components/title-discussion";
 import { ArticleCard } from "@/components/article-card";
 import { YoutubeEmbed } from "@/components/youtube-embed";
 import { ScoreBadge } from "@/components/review";
@@ -17,6 +17,8 @@ import { TitleRating } from "@/components/title-rating";
 import { AddToList } from "@/components/add-to-list";
 import { ShareButtons } from "@/components/share-buttons";
 import { SITE_URL } from "@/lib/site";
+import { Star, Clock } from "@/components/icons";
+import { getTitleExtras, recommendationsTmdb } from "@/lib/tmdb";
 import type { TitleKind } from "@/lib/database.types";
 
 const KIND_LABEL: Record<TitleKind, string> = {
@@ -24,6 +26,47 @@ const KIND_LABEL: Record<TitleKind, string> = {
   tv: "TV Series",
   other: "Title",
 };
+
+const ACCENT: Record<string, string> = {
+  "accent-bright": "text-accent-bright",
+  gold: "text-gold",
+  snow: "text-snow",
+};
+
+/** One rating "card" in the dual-rating panel (all on a 0–10 scale). */
+function ScoreTile({ label, value, sub, accent }: { label: string; value: string; sub: string; accent: string }) {
+  return (
+    <div className="rounded-2xl border border-line bg-panel p-4 text-center">
+      <p className="kicker">{label}</p>
+      <p className={`mt-1 font-display text-2xl font-extrabold ${ACCENT[accent] ?? "text-snow"}`}>
+        {value}
+        {value !== "—" && <span className="text-sm font-normal text-muted">/10</span>}
+      </p>
+      <p className="text-xs text-muted">{sub}</p>
+    </div>
+  );
+}
+
+/** A labelled row of streaming-provider logos (omits itself when empty). */
+function ProviderRow({ label, items }: { label: string; items: { name: string; logoUrl: string | null }[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-14 flex-none text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {items.map((p) => (
+          <span key={p.name} className="flex items-center gap-1.5 rounded-full border border-line bg-panel2 py-1 pl-1 pr-2.5 text-xs text-[#cdcdd4]" title={p.name}>
+            {p.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.logoUrl} alt="" className="h-5 w-5 rounded" />
+            ) : null}
+            {p.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export async function generateMetadata({
   params,
@@ -52,7 +95,8 @@ async function TitleView({ slug }: { slug: string }) {
   if (!title) notFound();
 
   const profile = await getCurrentProfile();
-  const [articles, ratingSummary, watched, lists, posts, histogram, similar] = await Promise.all([
+  const mediaType = title.kind === "tv" ? "tv" : "movie";
+  const [articles, ratingSummary, watched, lists, posts, histogram, similar, extras, recs] = await Promise.all([
     getArticlesByTitle(title.id, 30),
     getTitleRatingSummary(title.id, profile?.id ?? null),
     isWatched(title.id, profile?.id ?? null),
@@ -60,8 +104,14 @@ async function TitleView({ slug }: { slug: string }) {
     getTitlePosts(title.id, profile?.id ?? null, 30),
     getTitleRatingHistogram(title.id),
     getSimilarTitles(title.kind, title.id, 6),
+    title.tmdb_id ? getTitleExtras(title.tmdb_id, mediaType) : Promise.resolve(null),
+    title.tmdb_id ? recommendationsTmdb(title.tmdb_id, mediaType) : Promise.resolve([]),
   ]);
   const maxBucket = Math.max(1, ...histogram);
+  const providers = extras?.providers;
+  const hasProviders = Boolean(
+    providers && (providers.flatrate.length || providers.rent.length || providers.buy.length),
+  );
 
   const kicker = KIND_LABEL[title.kind] ?? "Title";
   const year = title.release_date ? new Date(title.release_date).getFullYear() : null;
@@ -75,6 +125,12 @@ async function TitleView({ slug }: { slug: string }) {
 
   return (
     <>
+      {title.backdrop_url && (
+        <div className="relative -mx-4 mb-6 h-44 overflow-hidden sm:-mx-6 sm:h-64 sm:rounded-2xl">
+          <Image src={title.backdrop_url} alt="" fill sizes="100vw" className="object-cover" priority />
+          <div className="absolute inset-0 bg-gradient-to-t from-night via-night/50 to-night/10" />
+        </div>
+      )}
       <header className="flex flex-col gap-6 border-b border-line pb-8 sm:flex-row">
         <div className="relative aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-2xl border border-line bg-faint">
           {title.poster_url && (
@@ -102,11 +158,32 @@ async function TitleView({ slug }: { slug: string }) {
               </span>
             )}
           </div>
-          {year !== null && !Number.isNaN(year) && <p className="mt-1 text-muted">{year}</p>}
-          {title.where_to_watch && (
-            <p className="mt-2 text-sm text-[#cdcdd4]">
-              <span className="font-semibold text-snow">Where to watch:</span> {title.where_to_watch}
-            </p>
+          {title.tagline && <p className="mt-1 text-[#cdcdd4] italic">“{title.tagline}”</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            {year !== null && !Number.isNaN(year) && <span>{year}</span>}
+            {title.tmdb_rating != null && (
+              <span className="inline-flex items-center gap-1 text-gold">
+                <Star className="h-3.5 w-3.5" fill /> {title.tmdb_rating.toFixed(1)}
+                <span className="text-muted">TMDB</span>
+              </span>
+            )}
+            {title.runtime != null && title.runtime > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" /> {title.runtime} min
+              </span>
+            )}
+            {extras?.director && (
+              <span>{title.kind === "tv" ? "Created by" : "Directed by"} <span className="text-snow">{extras.director}</span></span>
+            )}
+          </div>
+          {title.genres && title.genres.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {title.genres.map((g) => (
+                <span key={g} className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-xs text-[#cdcdd4]">
+                  {g}
+                </span>
+              ))}
+            </div>
           )}
           {title.synopsis && <p className="mt-4 max-w-2xl text-[#cdcdd4]">{title.synopsis}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -125,6 +202,23 @@ async function TitleView({ slug }: { slug: string }) {
       </header>
 
       <section className="max-w-md space-y-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ScoreTile
+            label="Community"
+            value={ratingSummary.count ? ratingSummary.avg!.toFixed(1) : "—"}
+            sub={ratingSummary.count ? `${ratingSummary.count} rating${ratingSummary.count === 1 ? "" : "s"}` : "no ratings yet"}
+            accent="accent-bright"
+          />
+          <ScoreTile
+            label="TMDB"
+            value={title.tmdb_rating != null ? title.tmdb_rating.toFixed(1) : "—"}
+            sub="official"
+            accent="gold"
+          />
+          {avgScore != null && (
+            <ScoreTile label="Critic" value={String(avgScore)} sub={`${scores.length} review${scores.length === 1 ? "" : "s"}`} accent="snow" />
+          )}
+        </div>
         <TitleRating
           titleId={title.id}
           avg={ratingSummary.avg}
@@ -153,10 +247,55 @@ async function TitleView({ slug }: { slug: string }) {
         <ShareButtons url={`${SITE_URL}/title/${title.slug}`} title={title.name} />
       </section>
 
+      {hasProviders ? (
+        <section>
+          <SectionHeader title="Where to watch" />
+          <div className="space-y-3">
+            <ProviderRow label="Stream" items={providers!.flatrate} />
+            <ProviderRow label="Rent" items={providers!.rent} />
+            <ProviderRow label="Buy" items={providers!.buy} />
+          </div>
+          {providers!.link && (
+            <a href={providers!.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-accent-bright hover:underline">
+              More options on TMDB →
+            </a>
+          )}
+          <p className="mt-2 text-xs text-muted">US availability · powered by JustWatch</p>
+        </section>
+      ) : title.where_to_watch ? (
+        <section>
+          <SectionHeader title="Where to watch" />
+          <p className="text-[#cdcdd4]">{title.where_to_watch}</p>
+        </section>
+      ) : null}
+
       {title.trailer_youtube_id && (
         <section>
           <SectionHeader title="Trailer" />
           <YoutubeEmbed videoId={title.trailer_youtube_id} title={`${title.name} trailer`} />
+        </section>
+      )}
+
+      {title.top_cast && title.top_cast.length > 0 && (
+        <section>
+          <SectionHeader title="Cast" />
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+            {title.top_cast.map((c, i) => (
+              <div key={`${c.name}-${i}`} className="text-center">
+                <div className="relative mx-auto aspect-[2/3] w-full overflow-hidden rounded-xl border border-line bg-faint">
+                  {c.profile_url ? (
+                    <Image src={c.profile_url} alt={c.name} fill sizes="120px" className="object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center text-2xl font-bold text-muted">
+                      {c.name.charAt(0)}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-1.5 line-clamp-1 text-sm font-medium text-snow">{c.name}</p>
+                {c.character && <p className="line-clamp-1 text-xs text-muted">{c.character}</p>}
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -185,18 +324,29 @@ async function TitleView({ slug }: { slug: string }) {
             />
           </div>
         )}
-        {posts.length === 0 ? (
-          <p className="text-muted">No posts yet. {profile ? "Start the conversation." : "Sign in to post."}</p>
-        ) : (
-          <div className="overflow-hidden rounded-2xl border border-line bg-panel/40">
-            {posts.map((p) => (
-              <PostCard key={p.id} post={p} signedIn={Boolean(profile)} canDelete={p.author_id === profile?.id} />
-            ))}
-          </div>
-        )}
+        <TitleDiscussion
+          posts={posts}
+          titleKind={title.kind}
+          signedIn={Boolean(profile)}
+          viewerId={profile?.id ?? null}
+        />
       </section>
 
-      {similar.length > 0 && (
+      {recs.length > 0 ? (
+        <section>
+          <SectionHeader title="More like this" />
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+            {recs.map((r) => (
+              <Link key={`${r.mediaType}-${r.tmdbId}`} href={`/title/tmdb/${r.mediaType}/${r.tmdbId}`} className="group block">
+                <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-line bg-faint">
+                  {r.posterUrl && <Image src={r.posterUrl} alt={r.name} fill sizes="120px" className="object-cover" />}
+                </div>
+                <p className="mt-1.5 truncate text-xs text-muted group-hover:text-accent-bright">{r.name}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : similar.length > 0 ? (
         <section>
           <SectionHeader title="More like this" />
           <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
@@ -210,7 +360,7 @@ async function TitleView({ slug }: { slug: string }) {
             ))}
           </div>
         </section>
-      )}
+      ) : null}
     </>
   );
 }

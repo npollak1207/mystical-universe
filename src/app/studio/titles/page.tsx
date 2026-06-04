@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveTitle, deleteTitle } from "@/lib/actions/entities";
 import { DeleteButton } from "@/components/delete-button";
 import { StudioSearch } from "@/components/studio/studio-search";
+import { StudioTmdbImport } from "@/components/studio/tmdb-import";
+import { tmdbEnabled } from "@/lib/tmdb";
 import type { TitleEntity } from "@/lib/database.types";
 
 const input =
@@ -39,6 +41,12 @@ export default async function TitlesStudio({
   return (
     <div>
       <h1 className="mb-6 font-display text-2xl font-bold text-snow">Movies &amp; shows</h1>
+
+      {tmdbEnabled() && !editing && (
+        <div className="mb-6">
+          <StudioTmdbImport />
+        </div>
+      )}
 
       <form action={saveTitle} className="space-y-4 rounded-2xl border border-line bg-panel p-5">
         <p className="font-display font-semibold text-snow">{editing ? "Edit title" : "Add a title"}</p>

@@ -12,13 +12,16 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      // YouTube video thumbnails (RSS import + embeds)
-      { protocol: "https", hostname: "i.ytimg.com" },
+      // YouTube video thumbnails (RSS import + embeds). The feed serves
+      // thumbnails from i.ytimg.com and the numbered i1–i4.ytimg.com CDNs.
+      { protocol: "https", hostname: "*.ytimg.com" },
       { protocol: "https", hostname: "img.youtube.com" },
       // Supabase Storage (any project ref)
       { protocol: "https", hostname: "*.supabase.co" },
       // Placeholder imagery used by the seed script / demo content
       { protocol: "https", hostname: "picsum.photos" },
+      // TMDB posters + backdrops
+      { protocol: "https", hostname: "image.tmdb.org" },
     ],
   },
 };

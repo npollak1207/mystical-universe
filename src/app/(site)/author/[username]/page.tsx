@@ -158,7 +158,7 @@ async function ProfileView({
         <Stat label="Following" value={stats.following.toLocaleString()} />
         {stats.articles > 0 && <Stat label="Articles" value={stats.articles.toLocaleString()} />}
         <Stat label="Comments" value={stats.comments.toLocaleString()} />
-        <Stat label="Karma" value={profile.karma.toLocaleString()} />
+        <Stat label="Spotlight" value={profile.spotlight.toLocaleString()} />
       </dl>
 
       {articles.length > 0 && (

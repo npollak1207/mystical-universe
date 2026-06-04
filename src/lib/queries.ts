@@ -422,7 +422,7 @@ export async function getTopProfiles(limit = 20): Promise<Profile[]> {
   const { data } = await supabase
     .from("profiles")
     .select("*")
-    .order("karma", { ascending: false })
+    .order("spotlight", { ascending: false })
     .order("created_at", { ascending: true })
     .limit(limit);
   return (data as Profile[]) ?? [];

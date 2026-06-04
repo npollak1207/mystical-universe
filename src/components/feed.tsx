@@ -32,9 +32,13 @@ export function FeedStream({
   const canLoadMore = !exhausted && initialItems.length >= 40;
 
   function loadMore() {
-    // Pagination is posts-only, so page back from the oldest post we have.
+    // Pagination is posts-only and chronological, so page back from the OLDEST
+    // post on screen (the ranked "For You" head isn't in time order, so we
+    // can't just take the last item — that would skip older posts).
     const posts = items.filter((i) => i.type === "post");
-    const cursor = (posts[posts.length - 1] ?? items[items.length - 1])?.at;
+    const cursor = posts.length
+      ? posts.reduce((min, p) => (p.at < min ? p.at : min), posts[0].at)
+      : items[items.length - 1]?.at;
     if (!cursor) return;
     startTransition(async () => {
       const more = await loadMoreFeed(tab, cursor);

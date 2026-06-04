@@ -2,6 +2,7 @@ import "server-only";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ARTICLE_SELECT, mapArticle, type RawArticle } from "@/lib/queries";
+import { LIVE_WINDOW_MS } from "@/lib/party-status";
 import type {
   ArticleWithRelations,
   FollowTarget,
@@ -280,6 +281,39 @@ export async function getTitlePosts(
   return posts;
 }
 
+export type TrendingTitle = {
+  id: string;
+  slug: string;
+  name: string;
+  poster_url: string | null;
+  count: number;
+};
+
+/** Most-discussed titles by recent post volume (last ~2 weeks). */
+export async function getTrendingTitles(limit = 6): Promise<TrendingTitle[]> {
+  const supabase = await createSupabaseServerClient();
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const now = new Date().toISOString();
+  const { data } = await supabase
+    .from("posts")
+    .select("title_id, title:titles(id, slug, name, poster_url)")
+    .not("title_id", "is", null)
+    .gte("created_at", since)
+    .lte("created_at", now)
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  const tally = new Map<string, TrendingTitle>();
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    const t = one(row.title as Maybe<{ id: string; slug: string; name: string; poster_url: string | null }>);
+    if (!t) continue;
+    const existing = tally.get(t.id);
+    if (existing) existing.count += 1;
+    else tally.set(t.id, { ...t, count: 1 });
+  }
+  return [...tally.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
 // ----- Watch parties --------------------------------------------------------
 
 export type PartyCard = {
@@ -288,40 +322,119 @@ export type PartyCard = {
   scheduled_at: string;
   host: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
   title: Pick<TitleEntity, "slug" | "name" | "poster_url"> | null;
+  attendee_count: number;
 };
 
-export async function getUpcomingParties(limit = 30): Promise<PartyCard[]> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("watch_parties")
-    .select("id, name, scheduled_at, host:profiles(username, display_name, avatar_url), title:titles(slug, name, poster_url)")
-    .order("scheduled_at", { ascending: true })
-    .limit(limit);
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
-    id: r.id as string,
-    name: r.name as string,
-    scheduled_at: r.scheduled_at as string,
-    host: one(r.host as Maybe<NonNullable<PartyCard["host"]>>),
-    title: one(r.title as Maybe<NonNullable<PartyCard["title"]>>),
-  }));
+const PARTY_SELECT =
+  "id, name, scheduled_at, host:profiles(username, display_name, avatar_url), title:titles(slug, name, poster_url)";
+
+/** RSVP counts per party id. Resilient: returns an empty map if the table is absent. */
+async function attendeeCounts(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  ids: string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (ids.length === 0) return counts;
+  const { data, error } = await supabase
+    .from("watch_party_attendees")
+    .select("party_id")
+    .in("party_id", ids);
+  if (error) return counts;
+  for (const r of (data ?? []) as { party_id: string }[]) {
+    counts.set(r.party_id, (counts.get(r.party_id) ?? 0) + 1);
+  }
+  return counts;
 }
 
-export async function getParty(id: string): Promise<PartyCard | null> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("watch_parties")
-    .select("id, name, scheduled_at, host:profiles(username, display_name, avatar_url), title:titles(slug, name, poster_url)")
-    .eq("id", id)
-    .maybeSingle();
-  if (!data) return null;
-  const r = data as Record<string, unknown>;
+function mapPartyCard(r: Record<string, unknown>, count: number): PartyCard {
   return {
     id: r.id as string,
     name: r.name as string,
     scheduled_at: r.scheduled_at as string,
     host: one(r.host as Maybe<NonNullable<PartyCard["host"]>>),
     title: one(r.title as Maybe<NonNullable<PartyCard["title"]>>),
+    attendee_count: count,
   };
+}
+
+/** Live + upcoming parties (start time within the live window or in the future), soonest first. */
+export async function getUpcomingParties(limit = 30): Promise<PartyCard[]> {
+  const supabase = await createSupabaseServerClient();
+  const cutoff = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
+  const { data } = await supabase
+    .from("watch_parties")
+    .select(PARTY_SELECT)
+    .gte("scheduled_at", cutoff)
+    .order("scheduled_at", { ascending: true })
+    .limit(limit);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const counts = await attendeeCounts(supabase, rows.map((r) => r.id as string));
+  return rows.map((r) => mapPartyCard(r, counts.get(r.id as string) ?? 0));
+}
+
+/** Finished parties (start time older than the live window), most recent first. */
+export async function getPastParties(limit = 20): Promise<PartyCard[]> {
+  const supabase = await createSupabaseServerClient();
+  const cutoff = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
+  const { data } = await supabase
+    .from("watch_parties")
+    .select(PARTY_SELECT)
+    .lt("scheduled_at", cutoff)
+    .order("scheduled_at", { ascending: false })
+    .limit(limit);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const counts = await attendeeCounts(supabase, rows.map((r) => r.id as string));
+  return rows.map((r) => mapPartyCard(r, counts.get(r.id as string) ?? 0));
+}
+
+export type PartyDetail = PartyCard & {
+  host_id: string;
+  title_id: string | null;
+  description: string | null;
+  attendees: Pick<Profile, "id" | "username" | "display_name" | "avatar_url">[];
+  viewer_rsvp: boolean;
+};
+
+export async function getPartyDetail(id: string, viewerId: string | null): Promise<PartyDetail | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("watch_parties")
+    .select(`${PARTY_SELECT}, host_id, title_id, description`)
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  const r = data as Record<string, unknown>;
+
+  // Attendees (resilient if the table isn't migrated yet).
+  let attendees: PartyDetail["attendees"] = [];
+  const { data: att } = await supabase
+    .from("watch_party_attendees")
+    .select("user:profiles(id, username, display_name, avatar_url)")
+    .eq("party_id", id)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (att) {
+    attendees = (att as Record<string, unknown>[])
+      .map((a) => one(a.user as Maybe<PartyDetail["attendees"][number]>))
+      .filter((u): u is PartyDetail["attendees"][number] => Boolean(u));
+  }
+
+  return {
+    ...mapPartyCard(r, attendees.length),
+    host_id: r.host_id as string,
+    title_id: (r.title_id as string) ?? null,
+    description: (r.description as string) ?? null,
+    attendees,
+    viewer_rsvp: viewerId ? attendees.some((a) => a.id === viewerId) : false,
+  };
+}
+
+/** Back-compat lightweight fetch (metadata only) used by generateMetadata. */
+export async function getParty(id: string): Promise<PartyCard | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("watch_parties").select(PARTY_SELECT).eq("id", id).maybeSingle();
+  if (!data) return null;
+  return mapPartyCard(data as Record<string, unknown>, 0);
 }
 
 export type PartyMessage = {
@@ -331,20 +444,39 @@ export type PartyMessage = {
   user: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
 };
 
-export async function getPartyMessages(partyId: string, limit = 200): Promise<PartyMessage[]> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("watch_party_messages")
-    .select("id, body, created_at, user:profiles(username, display_name, avatar_url)")
-    .eq("party_id", partyId)
-    .order("created_at", { ascending: true })
-    .limit(limit);
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+const PARTY_MSG_SELECT = "id, body, created_at, user:profiles(username, display_name, avatar_url)";
+
+function mapPartyMessage(r: Record<string, unknown>): PartyMessage {
+  return {
     id: r.id as string,
     body: r.body as string,
     created_at: r.created_at as string,
     user: one(r.user as Maybe<NonNullable<PartyMessage["user"]>>),
-  }));
+  };
+}
+
+export async function getPartyMessages(partyId: string, limit = 200): Promise<PartyMessage[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("watch_party_messages")
+    .select(PARTY_MSG_SELECT)
+    .eq("party_id", partyId)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+  return ((data ?? []) as Record<string, unknown>[]).map(mapPartyMessage);
+}
+
+/** Hydrated messages newer than `afterIso` — lets the live chat append without a full reload. */
+export async function getPartyMessagesSince(partyId: string, afterIso: string): Promise<PartyMessage[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("watch_party_messages")
+    .select(PARTY_MSG_SELECT)
+    .eq("party_id", partyId)
+    .gt("created_at", afterIso)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  return ((data ?? []) as Record<string, unknown>[]).map(mapPartyMessage);
 }
 
 /** Year-in-review numbers for a user. */
@@ -481,13 +613,13 @@ export async function searchPosts(
   return posts;
 }
 
-/** Suggested people to follow: most-karma profiles the viewer doesn't follow yet. */
+/** Suggested people to follow: highest-spotlight profiles the viewer doesn't follow yet. */
 export async function getSuggestedProfiles(viewerId: string | null, limit = 5): Promise<ProfileCard[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("profiles")
     .select("id, username, display_name, avatar_url, bio")
-    .order("karma", { ascending: false })
+    .order("spotlight", { ascending: false })
     .limit(limit + 20);
   let list = (data ?? []) as ProfileCard[];
   if (viewerId) {
@@ -528,10 +660,19 @@ export async function getHomeFeed(
   before?: string,
 ): Promise<FeedItem[]> {
   const supabase = await createSupabaseServerClient();
+
+  // "For You" first page is *ranked* for signed-in viewers (see rankForYou).
+  // Load-more pages (before set) fall through to the chronological tail below,
+  // so infinite scroll keeps working without a cursor table.
+  if (tab === "foryou" && viewerId && !before) {
+    return rankForYou(supabase, viewerId, limit);
+  }
+
   const items: FeedItem[] = [];
   // On "load more" (before set) we paginate posts only — articles + activity
   // are mixed in on the first page so the merge stays cheap and stable.
   const firstPage = !before;
+  const nowIso = new Date().toISOString();
   const blocked = viewerId ? await hiddenUserIds(supabase, viewerId) : new Set<string>();
 
   if (tab === "foryou" || !viewerId) {
@@ -539,6 +680,7 @@ export async function getHomeFeed(
       .from("posts")
       .select(POST_SELECT)
       .is("parent_id", null)
+      .lte("created_at", nowIso)
       .order("created_at", { ascending: false })
       .limit(limit);
     if (before) pq = pq.lt("created_at", before);
@@ -568,6 +710,7 @@ export async function getHomeFeed(
       .select(POST_SELECT)
       .in("author_id", authorIds)
       .is("parent_id", null)
+      .lte("created_at", nowIso)
       .order("created_at", { ascending: false })
       .limit(limit);
     if (before) pq = pq.lt("created_at", before);
@@ -594,6 +737,95 @@ export async function getHomeFeed(
     viewerId,
   );
   return sliced;
+}
+
+/**
+ * Ranked "For You": scores a pool of recent posts (+ a few fresh articles) by
+ * recency, engagement, author spotlight, and the viewer's affinity (people +
+ * titles they follow/watch/rate). No new tables — every signal is read live.
+ * Tunable weights live in WEIGHTS.
+ */
+const FORYOU_CANDIDATES = 200;
+const FORYOU_RECENCY_HALFLIFE_H = 24;
+const WEIGHTS = { recency: 2.0, engagement: 1.0, spotlight: 0.5, followAuthor: 1.5, titleAffinity: 1.2, articleBase: 0.3 };
+
+async function rankForYou(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  viewerId: string,
+  limit: number,
+): Promise<FeedItem[]> {
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const recency = (iso: string) => 1 / (1 + (now - new Date(iso).getTime()) / 3600000 / FORYOU_RECENCY_HALFLIFE_H);
+
+  // Candidate pool + viewer affinity signals, in parallel.
+  const [{ data: postData }, articles, blocked, { data: follows }, { data: watched }, { data: rated }] =
+    await Promise.all([
+      supabase
+        .from("posts")
+        .select(POST_SELECT)
+        .is("parent_id", null)
+        .lte("created_at", nowIso)
+        .order("created_at", { ascending: false })
+        .limit(FORYOU_CANDIDATES),
+      getLatestPublished(supabase, 10),
+      hiddenUserIds(supabase, viewerId),
+      supabase.from("follows").select("target_type, target_id").eq("follower_id", viewerId),
+      supabase.from("title_watch").select("title_id").eq("user_id", viewerId),
+      supabase.from("title_ratings").select("title_id").eq("user_id", viewerId),
+    ]);
+
+  const followRows = (follows ?? []) as { target_type: FollowTarget; target_id: string }[];
+  const followedUsers = new Set(followRows.filter((r) => r.target_type === "user").map((r) => r.target_id));
+  const affinityTitles = new Set<string>([
+    ...followRows.filter((r) => r.target_type === "title").map((r) => r.target_id),
+    ...((watched ?? []) as { title_id: string }[]).map((r) => r.title_id),
+    ...((rated ?? []) as { title_id: string }[]).map((r) => r.title_id),
+  ]);
+
+  const rows = (postData ?? []) as Record<string, unknown>[];
+
+  // Author spotlight (reputation) for everyone in the pool.
+  const authorIds = [...new Set(rows.map((r) => r.author_id as string))];
+  const spotlight = new Map<string, number>();
+  if (authorIds.length) {
+    const { data: profs } = await supabase.from("profiles").select("id, spotlight").in("id", authorIds);
+    for (const p of (profs ?? []) as { id: string; spotlight: number }[]) spotlight.set(p.id, p.spotlight ?? 0);
+  }
+
+  const liked = await likedSet(supabase, viewerId, rows.map((r) => r.id as string));
+
+  type Scored = { item: FeedItem; score: number };
+  const scored: Scored[] = [];
+
+  for (const r of rows) {
+    const post = mapPost(r, liked);
+    if (blocked.has(post.author_id) || post.author_id === viewerId) continue; // skip hidden + your own
+    const engagement = post.like_count + 2 * post.reply_count + 1.5 * post.repost_count;
+    const score =
+      WEIGHTS.recency * recency(post.created_at) +
+      WEIGHTS.engagement * Math.log1p(engagement) +
+      WEIGHTS.spotlight * Math.log1p(spotlight.get(post.author_id) ?? 0) +
+      (followedUsers.has(post.author_id) ? WEIGHTS.followAuthor : 0) +
+      (post.title_id && affinityTitles.has(post.title_id) ? WEIGHTS.titleAffinity : 0);
+    scored.push({ item: { type: "post", at: post.created_at, post }, score });
+  }
+
+  for (const a of articles) {
+    const at = a.published_at ?? a.created_at;
+    const score = WEIGHTS.recency * recency(at) + 0.8 * Math.log1p(a.view_count ?? 0) + WEIGHTS.articleBase;
+    scored.push({ item: { type: "article", at, article: a }, score });
+  }
+
+  scored.sort((x, y) => y.score - x.score);
+  const top = scored.slice(0, limit).map((s) => s.item);
+
+  await hydrate(
+    supabase,
+    top.filter((i): i is Extract<FeedItem, { type: "post" }> => i.type === "post").map((i) => i.post),
+    viewerId,
+  );
+  return top;
 }
 
 /** Ids the viewer has blocked or muted — filtered out of feeds. */

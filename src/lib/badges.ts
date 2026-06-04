@@ -13,11 +13,11 @@ export function badgesFor(profile: Profile, stats: ProfileStats): Badge[] {
   const role = ROLE_BADGE[profile.role];
   if (role) out.push(role);
 
-  // Karma tiers.
-  if (profile.karma >= 500)
-    out.push({ label: "Legend", color: "var(--color-gold)", title: "500+ karma" });
-  else if (profile.karma >= 100)
-    out.push({ label: "Regular", color: "var(--color-accent)", title: "100+ karma" });
+  // Spotlight tiers.
+  if (profile.spotlight >= 500)
+    out.push({ label: "Legend", color: "var(--color-gold)", title: "500+ spotlight" });
+  else if (profile.spotlight >= 100)
+    out.push({ label: "Regular", color: "var(--color-accent)", title: "100+ spotlight" });
 
   if (stats.followers >= 50)
     out.push({ label: "Popular", color: "var(--color-accent-bright)", title: "50+ followers" });

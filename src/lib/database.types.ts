@@ -23,7 +23,7 @@ export interface Profile {
   banner_url: string | null;
   bio: string | null;
   links: ProfileLink[];
-  karma: number;
+  spotlight: number;
   role: UserRole;
   pinned_post_id: string | null;
   created_at: string;
@@ -87,6 +87,12 @@ export interface ArticleRevision {
   created_at: string;
 }
 
+export interface CastMember {
+  name: string;
+  character: string | null;
+  profile_url: string | null;
+}
+
 export interface TitleEntity {
   id: string;
   slug: string;
@@ -98,6 +104,15 @@ export interface TitleEntity {
   trailer_youtube_id: string | null;
   where_to_watch: string | null;
   created_at: string;
+  // TMDB enrichment (0017) — null on manually-created titles.
+  tmdb_id: number | null;
+  backdrop_url: string | null;
+  runtime: number | null;
+  genres: string[] | null;
+  tmdb_rating: number | null;
+  tagline: string | null;
+  top_cast: CastMember[] | null;
+  tmdb_synced_at: string | null;
 }
 
 export interface Collection {
@@ -131,6 +146,10 @@ export interface Post {
   repost_of: string | null;
   article_id: string | null;
   image_urls: string[] | null;
+  image_alts: string[] | null;
+  video_url: string | null;
+  reply_scope: "everyone" | "following" | "mentioned";
+  publish_at: string | null;
   link_url: string | null;
   link_title: string | null;
   link_description: string | null;

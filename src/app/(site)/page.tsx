@@ -19,6 +19,15 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { PostComposer } from "@/components/post-composer";
 import { FeedStream } from "@/components/feed";
 import { NewPostsPill } from "@/components/new-posts-pill";
+import { WhoToFollow } from "@/components/who-to-follow";
+import {
+  ProfileMiniCard,
+  QuickLinks,
+  TrendingTitlesRail,
+  WatchlistRail,
+  TrendingArticlesRail,
+  UpcomingPartiesRail,
+} from "@/components/home-rails";
 import { Pen } from "@/components/icons";
 import type { ArticleWithRelations } from "@/lib/database.types";
 
@@ -41,19 +50,51 @@ export default async function HomePage({
   ]);
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
-      <NewPostsPill />
-      <PostComposer titles={titles.map((t) => ({ id: t.id, name: t.name }))} />
-      <div className="mt-2 text-right">
-        <Link href="/write/new" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-bright hover:underline">
-          <Pen className="h-4 w-4" /> Write a full review or list
-        </Link>
+    <div className="mx-auto flex max-w-7xl justify-center gap-6 px-4 py-6 lg:gap-8">
+      {/* Left rail — identity + shortcuts (≥ xl) */}
+      <aside className="hidden w-60 flex-none xl:block">
+        <div className="sticky top-20 space-y-4">
+          <ProfileMiniCard profile={profile} />
+          <QuickLinks />
+          <Suspense fallback={null}>
+            <TrendingTitlesRail />
+          </Suspense>
+          <Suspense fallback={null}>
+            <WatchlistRail userId={profile.id} />
+          </Suspense>
+        </div>
+      </aside>
+
+      {/* Center — the feed */}
+      <div className="w-full min-w-0 max-w-2xl flex-1">
+        <NewPostsPill />
+        <PostComposer titles={titles.map((t) => ({ id: t.id, name: t.name }))} />
+        <div className="mt-2 text-right">
+          <Link href="/write/new" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-bright hover:underline">
+            <Pen className="h-4 w-4" /> Write a full review or list
+          </Link>
+        </div>
+        <div className="my-4 flex gap-1 rounded-full border border-line p-1 text-sm">
+          <FeedTab label="Following" tab="following" active={active} />
+          <FeedTab label="For You" tab="foryou" active={active} />
+        </div>
+        <FeedStream initialItems={items} tab={active} signedIn viewerId={profile.id} />
       </div>
-      <div className="my-4 flex gap-1 rounded-full border border-line p-1 text-sm">
-        <FeedTab label="Following" tab="following" active={active} />
-        <FeedTab label="For You" tab="foryou" active={active} />
-      </div>
-      <FeedStream initialItems={items} tab={active} signedIn viewerId={profile.id} />
+
+      {/* Right rail — discovery (≥ lg) */}
+      <aside className="hidden w-80 flex-none lg:block">
+        <div className="sticky top-20 space-y-4">
+          <Suspense fallback={null}>
+            <WhoToFollow />
+          </Suspense>
+          <Suspense fallback={null}>
+            <TrendingArticlesRail />
+          </Suspense>
+          <Suspense fallback={null}>
+            <UpcomingPartiesRail />
+          </Suspense>
+        </div>
+      </aside>
     </div>
   );
 }
