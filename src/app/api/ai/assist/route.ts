@@ -1,7 +1,7 @@
 import { requireProfile } from "@/lib/dal";
 
 // Signed-in writers only; runs at request time.
-type Task = "headline" | "dek" | "improve";
+type Task = "headline" | "dek" | "improve" | "shorten" | "expand";
 
 const SYSTEM =
   "You are an editor for a movies & TV publication. Be concise, specific, and punchy. " +
@@ -15,6 +15,10 @@ function buildPrompt(task: Task, title: string, body: string, text: string): str
       return `Write a single standfirst/subtitle sentence (max 30 words) summarizing this article. Title: "${title}". Body:\n\n${body.slice(0, 4000)}`;
     case "improve":
       return `Tighten and clarify this passage without changing meaning or adding facts. Keep the author's voice and any markdown:\n\n${text.slice(0, 6000)}`;
+    case "shorten":
+      return `Make this passage noticeably shorter while keeping its meaning and the author's voice. Don't add facts. Keep any markdown:\n\n${text.slice(0, 6000)}`;
+    case "expand":
+      return `Expand this passage with a sentence or two more detail, staying faithful to its meaning and the author's voice. Don't invent facts. Keep any markdown:\n\n${text.slice(0, 6000)}`;
     default:
       return null;
   }

@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { saveArticle, autosaveArticle, type ArticleFormState } from "@/lib/actions/articles";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { markdownToHtml } from "@/components/markdown";
-import { ScoreBadge } from "@/components/review";
+import { uploadImageToMedia } from "@/lib/upload";
 import { TagInput } from "@/components/studio/tag-input";
 import { TitleAutocomplete } from "@/components/title-autocomplete";
 import { RichEditor } from "@/components/rich-editor";
+import { ScoreBadge } from "@/components/review";
 import { Quote, Table, Rule, ImageIcon } from "@/components/icons";
 import { slugify } from "@/lib/utils";
 
@@ -25,6 +24,27 @@ const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";
 
 export type StaffOption = { id: string; display_name: string };
 
+/** A collapsible section in the settings drawer (progressive disclosure). */
+function Section({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} className="group rounded-2xl border border-line bg-panel">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-snow [&::-webkit-details-marker]:hidden">
+        {title}
+        <span className="text-muted transition group-open:rotate-90">›</span>
+      </summary>
+      <div className="space-y-4 border-t border-line p-4">{children}</div>
+    </details>
+  );
+}
+
 /** ISO timestamp → value for <input type="datetime-local"> (local time). */
 function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -32,16 +52,6 @@ function isoToLocalInput(iso: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-async function uploadToMedia(file: File): Promise<{ url?: string; error?: string }> {
-  const supabase = createSupabaseBrowserClient();
-  const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
-  const path = `articles/${Date.now()}-${safe}`;
-  const { error } = await supabase.storage.from("media").upload(path, file, { upsert: false });
-  if (error) return { error: error.message };
-  const { data } = supabase.storage.from("media").getPublicUrl(path);
-  return { url: data.publicUrl };
 }
 
 export function ArticleEditor({
@@ -80,13 +90,14 @@ export function ArticleEditor({
   const action = saveArticle.bind(null, article?.id ?? null);
   const [state, formAction, pending] = useActionState<ArticleFormState, FormData>(action, undefined);
 
-  // Controlled fields (drive the live preview + slug suggestion + checklist).
+  // Controlled fields (drive the slug suggestion + checklist + lints).
   const [title, setTitle] = useState(article?.title ?? "");
   const [slug, setSlug] = useState(article?.slug ?? "");
   const [dek, setDek] = useState(article?.dek ?? "");
   const [kind, setKind] = useState<ArticleKind>(article?.kind ?? (template === "review" ? "review" : template === "list" ? "list" : "standard"));
   const [body, setBody] = useState(article?.body ?? (template ? TEMPLATES[template] : ""));
   const [titleId, setTitleId] = useState(article?.title_id ?? "");
+  const [categoryId, setCategoryId] = useState(article?.category_id ?? "");
   const [hero, setHero] = useState(article?.hero_image_url ?? "");
   const [metaDescription, setMetaDescription] = useState(article?.meta_description ?? "");
   const [ogImageUrl, setOgImageUrl] = useState(article?.og_image_url ?? "");
@@ -97,7 +108,9 @@ export function ArticleEditor({
   const [whereToWatch, setWhereToWatch] = useState(article?.where_to_watch ?? "");
   const [scheduledAt, setScheduledAt] = useState(isoToLocalInput(article?.scheduled_at));
 
-  const [tab, setTab] = useState<"rich" | "write" | "preview">("rich");
+  // "rich" = WYSIWYG (default); "write" = raw markdown for power users.
+  const [tab, setTab] = useState<"rich" | "write">("rich");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -240,6 +253,22 @@ export function ArticleEditor({
     });
   }
 
+  // Insert a footnote reference at the cursor and append its definition at the
+  // end of the body — one setBody so the two edits can't clobber each other.
+  function insertFootnote() {
+    const ta = bodyRef.current;
+    const n = (body.match(/\[\^\d+\]:/g) ?? []).length + 1;
+    const ref = `[^${n}]`;
+    const start = ta?.selectionStart ?? body.length;
+    const next = body.slice(0, start) + ref + body.slice(start) + `\n\n[^${n}]: Your note here.`;
+    setBody(next);
+    onFormInput();
+    requestAnimationFrame(() => {
+      ta?.focus();
+      ta?.setSelectionRange(start + ref.length, start + ref.length);
+    });
+  }
+
   function onBodyKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
       const k = e.key.toLowerCase();
@@ -261,7 +290,7 @@ export function ArticleEditor({
     if (!file) return;
     setUploadingHero(true);
     setUploadError(null);
-    const { url, error } = await uploadToMedia(file);
+    const { url, error } = await uploadImageToMedia(file);
     setUploadingHero(false);
     if (error) setUploadError(error);
     else if (url) {
@@ -275,7 +304,7 @@ export function ArticleEditor({
     if (!file.type.startsWith("image/")) return;
     setUploadingInline(true);
     setUploadError(null);
-    const { url, error } = await uploadToMedia(file);
+    const { url, error } = await uploadImageToMedia(file);
     setUploadingInline(false);
     if (error) setUploadError(error);
     else if (url) insertAtCursor(`\n![${alt}](${url})\n`);
@@ -313,6 +342,8 @@ export function ArticleEditor({
   const slugPreview = slug || slugify(title) || "untitled";
   const reviewHasContent =
     reviewScore !== "" || reviewVerdict || pros.trim() || cons.trim() || whereToWatch;
+  const categoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+  const linkedTitleName = titles.find((t) => t.id === titleId)?.name ?? "";
 
   // Live SEO checklist.
   const metaForSeo = metaDescription || dek;
@@ -324,6 +355,55 @@ export function ArticleEditor({
     { ok: words >= 150, text: `Body length (${words} words)` },
   ];
 
+  // Accessibility + readability lints, computed live from the body. Shown to
+  // every author (not just staff) since they're about content quality, not SEO.
+  const imagesMissingAlt = [...body.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)].filter(
+    (m) => !m[1].trim(),
+  ).length;
+  const headingLevels = [...body.matchAll(/^(#{2,3})\s+/gm)].map((m) => m[1].length);
+  const h2Count = headingLevels.filter((l) => l === 2).length;
+  const h3BeforeH2 = (() => {
+    let sawH2 = false;
+    for (const lvl of headingLevels) {
+      if (lvl === 2) sawH2 = true;
+      else if (lvl === 3 && !sawH2) return true;
+    }
+    return false;
+  })();
+  const longParas = body.split("\n").filter((raw) => {
+    const t = raw.trim();
+    if (!t || /^(#|>|\||:::|```|!\[|https?:\/\/)/.test(t) || /^[-*]\s|^\d+\.\s/.test(t)) return false;
+    return t.split(/\s+/).length > 100;
+  }).length;
+  const lints = [
+    {
+      ok: imagesMissingAlt === 0,
+      text: imagesMissingAlt === 0 ? "All images have alt text" : `${imagesMissingAlt} image(s) missing alt text`,
+    },
+    {
+      ok: !h3BeforeH2,
+      text: h3BeforeH2 ? "An H3 appears before any H2 — fix heading order" : "Heading order is consistent",
+    },
+    {
+      ok: !(words > 300 && h2Count === 0),
+      text: words > 300 && h2Count === 0 ? "Long article with no subheadings — add some H2s" : "Sectioning looks good",
+    },
+    {
+      ok: longParas === 0,
+      text: longParas === 0 ? "No overly long paragraphs" : `${longParas} long paragraph(s) — consider splitting`,
+    },
+  ];
+
+  const statusText = conflict
+    ? "Edited elsewhere — reload before saving"
+    : saving
+      ? "Saving…"
+      : dirty
+        ? "Unsaved changes — autosaving…"
+        : savedAt
+          ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          : "Autosaves as you write";
+
   return (
     <form
       ref={formRef}
@@ -332,363 +412,387 @@ export function ArticleEditor({
       onSubmit={() => {
         submittingRef.current = true;
       }}
-      className="space-y-5"
     >
       <input type="hidden" name="baseUpdatedAt" value={baseUpdatedAt} />
       {articleId && <input type="hidden" name="currentId" value={articleId} />}
       {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
 
-      {/* Autosave / conflict status bar */}
-      <div className="flex items-center justify-end gap-2 text-xs text-muted">
-        {conflict ? (
-          <span className="text-gold">Edited elsewhere — reload before saving. Autosave paused.</span>
-        ) : saving ? (
-          <span className="text-accent-bright">Saving…</span>
-        ) : dirty ? (
-          <span>Unsaved changes — autosaving…</span>
-        ) : savedAt ? (
-          <span>Draft saved {new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-        ) : (
-          <span>Autosaves as you write.</span>
-        )}
-      </div>
-
-      {/* AI assist */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel p-2">
-        <span className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">AI assist</span>
-        {([
-          { task: "headline", label: "Suggest headline" },
-          { task: "dek", label: "Write standfirst" },
-          { task: "improve", label: "Improve text" },
-        ] as const).map((b) => (
-          <button
-            key={b.task}
-            type="button"
-            onClick={() => runAi(b.task)}
-            disabled={aiBusy !== null}
-            className="rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent-bright transition hover:bg-accent/10 disabled:opacity-50"
-          >
-            {aiBusy === b.task ? "Thinking…" : b.label}
-          </button>
-        ))}
-        {aiError && <span className="text-xs text-gold">{aiError}</span>}
-        <span className="ml-auto px-1 text-[11px] text-muted">Improve uses your selection, or the whole body</span>
-      </div>
-
-      <div>
-        <label className={label} htmlFor="title">Title</label>
-        <input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} required className={input} />
-        {state?.fieldErrors?.title && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.title[0]}</p>}
-      </div>
-
-      <div>
-        <label className={label} htmlFor="slug">URL slug</label>
-        <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={slugify(title)} className={`${input} font-mono text-sm`} />
-        <p className="mt-1 text-xs text-muted">/article/{slugPreview}</p>
-      </div>
-
-      <div>
-        <label className={label} htmlFor="dek">Standfirst / subtitle</label>
-        <input id="dek" name="dek" value={dek} onChange={(e) => setDek(e.target.value)} className={input} />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <label className={label} htmlFor="kind">Type</label>
-          <select id="kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as ArticleKind)} className={input}>
-            <option value="standard">Article</option>
-            <option value="review">Review</option>
-            <option value="list">List / ranking</option>
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="categoryId">Category</label>
-          <select id="categoryId" name="categoryId" defaultValue={article?.category_id ?? ""} className={input}>
-            <option value="">— None —</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <span className={label}>Movie / show</span>
-          <input type="hidden" name="titleId" value={titleId} />
-          <TitleAutocomplete
-            titles={titles.map((t) => ({ id: t.id, name: t.name }))}
-            value={titleId}
-            onChange={(id) => { setTitleId(id); onFormInput(); }}
-          />
-        </div>
-      </div>
-
-      <div className={isAdmin ? "grid gap-4 sm:grid-cols-2" : ""}>
-        <div>
-          <span className={label}>Tags</span>
-          <TagInput initial={tags} suggestions={allTags} onChange={onFormInput} />
-        </div>
-        {pro && isAdmin && (
-          <div>
-            <label className={label} htmlFor="authorId">Author</label>
-            <select id="authorId" name="authorId" defaultValue={article?.author_id ?? ""} className={input}>
-              {!article?.author_id && <option value="">— Me —</option>}
-              {staff.map((s) => (
-                <option key={s.id} value={s.id}>{s.display_name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
-
-      {kind === "review" && (
-        <fieldset className="space-y-4 rounded-2xl border border-line bg-panel p-4">
-          <legend className="px-2 text-sm font-semibold text-accent-bright">Review details</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={label} htmlFor="reviewScore">Score (0–10)</label>
-              <input id="reviewScore" name="reviewScore" type="number" min="0" max="10" step="0.1" value={reviewScore} onChange={(e) => setReviewScore(e.target.value)} className={input} />
-              {state?.fieldErrors?.reviewScore && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.reviewScore[0]}</p>}
-            </div>
-            <div>
-              <label className={label} htmlFor="whereToWatch">Where to watch</label>
-              <input id="whereToWatch" name="whereToWatch" value={whereToWatch} onChange={(e) => setWhereToWatch(e.target.value)} placeholder="Netflix, Max…" className={input} />
-            </div>
-          </div>
-          <div>
-            <label className={label} htmlFor="reviewVerdict">Verdict (one or two sentences)</label>
-            <textarea id="reviewVerdict" name="reviewVerdict" rows={2} value={reviewVerdict} onChange={(e) => setReviewVerdict(e.target.value)} className={input} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={label} htmlFor="pros">Pros (one per line)</label>
-              <textarea id="pros" name="pros" rows={4} value={pros} onChange={(e) => setPros(e.target.value)} className={input} />
-            </div>
-            <div>
-              <label className={label} htmlFor="cons">Cons (one per line)</label>
-              <textarea id="cons" name="cons" rows={4} value={cons} onChange={(e) => setCons(e.target.value)} className={input} />
-            </div>
-          </div>
-        </fieldset>
-      )}
-
-      {/* Hero image with upload */}
-      <div>
-        <label className={label} htmlFor="heroImageUrl">Hero image</label>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="flex-1">
-            <div className="flex gap-2">
-              <input id="heroImageUrl" name="heroImageUrl" type="url" value={hero} onChange={(e) => setHero(e.target.value)} placeholder="https://… or upload →" className={input} />
-              <button type="button" onClick={() => heroFileRef.current?.click()} disabled={uploadingHero} className="shrink-0 rounded-xl border border-line px-4 text-sm font-medium text-[#cdcdd4] transition hover:border-accent/50 hover:text-accent-bright disabled:opacity-60">
-                {uploadingHero ? "Uploading…" : "Upload"}
-              </button>
-              <input ref={heroFileRef} type="file" accept="image/*" hidden onChange={onHeroFile} />
-            </div>
-            {(() => {
-              const poster = titles.find((t) => t.id === titleId)?.poster_url;
-              return poster && poster !== hero ? (
-                <button
-                  type="button"
-                  onClick={() => { setHero(poster); onFormInput(); }}
-                  className="mt-2 text-xs font-medium text-accent-bright hover:underline"
-                >
-                  Use the attached title&rsquo;s poster as the cover
-                </button>
-              ) : null;
-            })()}
-          </div>
-          {hero && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={hero} alt="" className="h-20 w-32 flex-none rounded-lg border border-line object-cover" />
+      {/* Sticky action bar — the only chrome above the live page */}
+      <div className="sticky top-0 z-20 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-ink/85 px-3 py-2 backdrop-blur">
+        <span className={`truncate text-xs ${conflict ? "text-gold" : "text-muted"}`}>{statusText}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setSettingsOpen(true)} className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright">⚙ Settings</button>
+          <button type="submit" name="status" value="draft" disabled={pending} className="rounded-full border border-line px-4 py-1.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright disabled:opacity-60">Save draft</button>
+          {pro && (
+            <button type="submit" name="status" value="draft" disabled={pending || !scheduledAt} title={scheduledAt ? "" : "Set a date in Settings → Publishing"} className="hidden rounded-full border border-accent/40 px-4 py-1.5 text-sm font-medium text-accent-bright hover:bg-accent/10 disabled:opacity-40 sm:inline-block">Schedule</button>
           )}
+          <button type="submit" name="status" value="published" disabled={pending} className="btn-neon px-4 py-1.5 text-sm disabled:opacity-60">{pending ? "Saving…" : "Publish"}</button>
         </div>
       </div>
+      {state?.error && <p className="mb-4 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-gold">{state.error}</p>}
 
-      {/* Body: toolbar + write/preview tabs */}
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <label className={label} htmlFor="body">
-            Body{kind === "list" ? " — use ## for each entry (auto-numbered + TOC)" : ""}
-          </label>
-          <div className="flex gap-1 rounded-lg border border-line p-0.5 text-sm">
-            <button type="button" onClick={() => setTab("rich")} className={`rounded-md px-3 py-1 font-medium ${tab === "rich" ? "bg-accent/10 text-accent-bright" : "text-muted"}`}>Rich</button>
-            <button type="button" onClick={() => setTab("write")} className={`rounded-md px-3 py-1 font-medium ${tab === "write" ? "bg-accent/10 text-accent-bright" : "text-muted"}`}>Markdown</button>
-            <button type="button" onClick={() => setTab("preview")} className={`rounded-md px-3 py-1 font-medium ${tab === "preview" ? "bg-accent/10 text-accent-bright" : "text-muted"}`}>Preview</button>
+      {/* ─────── The whole page IS the live article ─────── */}
+      <div className="mx-auto w-full min-w-0 max-w-3xl">
+          {/* Compact AI assist */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">✨ AI</span>
+            {([
+              { task: "headline", label: "Headline" },
+              { task: "dek", label: "Standfirst" },
+              { task: "improve", label: "Improve text" },
+            ] as const).map((b) => (
+              <button
+                key={b.task}
+                type="button"
+                onClick={() => runAi(b.task)}
+                disabled={aiBusy !== null}
+                className="rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent-bright transition hover:bg-accent/10 disabled:opacity-50"
+              >
+                {aiBusy === b.task ? "Thinking…" : b.label}
+              </button>
+            ))}
+            {aiError && <span className="text-xs text-gold">{aiError}</span>}
           </div>
-        </div>
 
-        {tab === "write" && (
-          <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border border-b-0 border-line bg-panel px-2 py-1.5">
-            <button type="button" className={toolBtn} onClick={() => wrap("**", "**", "bold")} title="Bold (⌘B)"><strong>B</strong></button>
-            <button type="button" className={toolBtn} onClick={() => wrap("*", "*", "italic")} title="Italic (⌘I)"><em>I</em></button>
-            <span className="mx-1 h-4 w-px bg-line" />
-            <button type="button" className={toolBtn} onClick={() => prefixLine("## ")}>H2</button>
-            <button type="button" className={toolBtn} onClick={() => prefixLine("### ")}>H3</button>
-            <button type="button" className={toolBtn} onClick={() => prefixLine("> ")} title="Quote"><Quote className="h-4 w-4" /></button>
-            <button type="button" className={toolBtn} onClick={() => prefixLine("- ")} title="List">• List</button>
-            <span className="mx-1 h-4 w-px bg-line" />
-            <button type="button" className={toolBtn} onClick={() => wrap("[", "](https://)", "link text")} title="Link (⌘K)">Link</button>
-            <button type="button" className={toolBtn} onClick={() => wrap("`", "`", "code")} title="Inline code"><code>{`<>`}</code></button>
-            <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n```\ncode block\n```\n")} title="Code block">{"{ }"}</button>
-            <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n\n| Column | Column |\n| --- | --- |\n| Cell | Cell |\n\n")} title="Table"><Table className="h-4 w-4" /></button>
-            <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n\n---\n\n")} title="Divider"><Rule className="h-4 w-4" /></button>
-            <button
-              type="button"
-              className={toolBtn}
-              title="Embed video"
-              onClick={() => {
-                const url = window.prompt("Paste a YouTube or Vimeo URL to embed:");
-                if (url?.trim()) insertAtCursor(`\n\n${url.trim()}\n\n`);
-              }}
-            >
-              ▶ Video
-            </button>
-            <button type="button" className={toolBtn} onClick={() => wrap("||", "||", "spoiler")} title="Spoiler">Spoiler</button>
-            <button type="button" className={`${toolBtn} inline-flex items-center gap-1`} onClick={() => inlineFileRef.current?.click()} disabled={uploadingInline} title="Insert image">
-              <ImageIcon className="h-4 w-4" /> {uploadingInline ? "Uploading…" : "Image"}
-            </button>
-            <input ref={inlineFileRef} type="file" accept="image/*" hidden onChange={onInlineFile} />
+          {/* Kicker — live from type + category */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="kicker">
+              {kind === "review" ? "Review" : kind === "list" ? "Ranked" : "Feature"}
+              {categoryName && <> · {categoryName}</>}
+            </p>
+            {linkedTitleName && (
+              <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent-bright">{linkedTitleName}</span>
+            )}
           </div>
-        )}
 
-        {tab === "rich" ? (
-          <>
-            <textarea name="body" value={body} readOnly hidden />
-            <RichEditor value={body} onChange={(md) => { setBody(md); onFormInput(); }} />
-          </>
-        ) : tab === "write" ? (
+          {/* Title — edited in the real article h1 styling */}
           <textarea
-            id="body"
-            name="body"
-            ref={bodyRef}
-            rows={18}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={onBodyKeyDown}
-            onDrop={onBodyDrop}
-            onPaste={onBodyPaste}
-            className={`${input} rounded-t-none font-mono text-sm`}
+            id="title"
+            name="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            required
+            rows={1}
+            placeholder="Your headline"
+            className="canvas-input mt-3 w-full resize-none bg-transparent font-display text-[2rem] font-black leading-[1.04] tracking-[-0.025em] text-snow placeholder:text-muted/30 focus:outline-none sm:text-[2.7rem]"
           />
-        ) : (
-          <>
-            <textarea name="body" value={body} readOnly hidden />
-            <div className="rounded-xl border border-line bg-panel2 p-6">
-              {hero && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={hero} alt="" className="mb-6 aspect-[16/9] w-full rounded-xl border border-line object-cover" />
-              )}
-              <h1 className="font-display text-3xl font-bold leading-tight text-snow">{title || "Untitled"}</h1>
-              {dek && <p className="mt-2 text-lg text-muted">{dek}</p>}
-              {kind === "review" && reviewHasContent && (
-                <aside className="my-6 rounded-2xl border border-line border-l-[3px] border-l-accent bg-panel p-6">
-                  <div className="flex items-start gap-5">
-                    {reviewScore !== "" && !Number.isNaN(Number(reviewScore)) && <ScoreBadge score={Number(reviewScore)} size="lg" />}
-                    <div className="min-w-0">
-                      <p className="kicker">Our verdict</p>
-                      {reviewVerdict && <p className="mt-1 font-display text-lg font-bold leading-snug text-snow">{reviewVerdict}</p>}
-                      {whereToWatch && (
-                        <p className="mt-2 text-sm text-muted"><span className="font-semibold text-snow">Where to watch:</span> {whereToWatch}</p>
-                      )}
-                    </div>
-                  </div>
-                  {(pros.trim() || cons.trim()) && (
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      {pros.trim() && (
-                        <ul className="space-y-1 text-sm text-snow">
-                          {pros.split("\n").filter((l) => l.trim()).map((l, i) => (<li key={i}>＋ {l}</li>))}
-                        </ul>
-                      )}
-                      {cons.trim() && (
-                        <ul className="space-y-1 text-sm text-muted">
-                          {cons.split("\n").filter((l) => l.trim()).map((l, i) => (<li key={i}>－ {l}</li>))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </aside>
-              )}
-              <div className="prose-article mt-6 max-w-none" dangerouslySetInnerHTML={{ __html: markdownToHtml(body) || "<p style='color:#6c7090'>Nothing to preview yet.</p>" }} />
+          {state?.fieldErrors?.title && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.title[0]}</p>}
+
+          {/* Standfirst */}
+          <textarea
+            id="dek"
+            name="dek"
+            value={dek}
+            onChange={(e) => setDek(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            rows={1}
+            placeholder="Add a standfirst / subtitle…"
+            className="canvas-input mt-4 w-full resize-none bg-transparent text-xl leading-relaxed text-[#cdcdd4] placeholder:text-muted/30 focus:outline-none"
+          />
+
+          {/* Byline (a representation of how it'll appear) */}
+          <div className="mt-6 flex items-center justify-between border-b border-line pb-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-[42px] w-[42px] place-items-center rounded-full bg-accent-soft font-display text-sm font-bold text-accent-bright">Y</span>
+              <span>
+                <span className="block font-display text-sm font-bold text-snow">You</span>
+                <span className="block text-xs text-muted">Draft · {minutes} min read</span>
+              </span>
             </div>
-          </>
+          </div>
+
+          {/* Hero / cover — click to set, exactly where it appears on the page */}
+          {hero ? (
+            <div className="group relative my-7 aspect-[16/9] overflow-hidden rounded-2xl border border-line">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={hero} alt="" className="h-full w-full object-cover" />
+              <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition group-hover:opacity-100">
+                <button type="button" onClick={() => heroFileRef.current?.click()} className="rounded-full bg-panel px-3 py-1.5 text-sm font-medium text-snow hover:text-accent-bright">{uploadingHero ? "Uploading…" : "Replace"}</button>
+                <button type="button" onClick={() => { setHero(""); onFormInput(); }} className="rounded-full bg-panel px-3 py-1.5 text-sm font-medium text-snow hover:text-accent-bright">Remove</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => heroFileRef.current?.click()} disabled={uploadingHero} className="my-7 flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-muted transition hover:border-accent/50 hover:text-accent-bright">
+              <ImageIcon className="h-7 w-7" />
+              <span className="text-sm font-medium">{uploadingHero ? "Uploading…" : "Add a cover image"}</span>
+            </button>
+          )}
+          <input ref={heroFileRef} type="file" accept="image/*" hidden onChange={onHeroFile} />
+          <input type="hidden" name="heroImageUrl" value={hero} />
+          {(() => {
+            const poster = titles.find((t) => t.id === titleId)?.poster_url;
+            return poster && poster !== hero ? (
+              <button type="button" onClick={() => { setHero(poster); onFormInput(); }} className="-mt-4 mb-2 block text-xs font-medium text-accent-bright hover:underline">
+                Use {linkedTitleName}&rsquo;s poster as the cover
+              </button>
+            ) : null;
+          })()}
+
+          {/* Live verdict box (reviews) */}
+          {kind === "review" && reviewHasContent && (
+            <aside className="my-6 rounded-2xl border border-line border-l-[3px] border-l-accent bg-panel p-6">
+              <div className="flex items-start gap-5">
+                {reviewScore !== "" && !Number.isNaN(Number(reviewScore)) && <ScoreBadge score={Number(reviewScore)} size="lg" />}
+                <div className="min-w-0">
+                  <p className="kicker">Our verdict</p>
+                  {reviewVerdict && <p className="mt-1 font-display text-lg font-bold leading-snug text-snow">{reviewVerdict}</p>}
+                  {whereToWatch && <p className="mt-2 text-sm text-muted"><span className="font-semibold text-snow">Where to watch:</span> {whereToWatch}</p>}
+                </div>
+              </div>
+              {(pros.trim() || cons.trim()) && (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {pros.trim() && <ul className="space-y-1 text-sm text-snow">{pros.split("\n").filter((l) => l.trim()).map((l, i) => (<li key={i}>＋ {l}</li>))}</ul>}
+                  {cons.trim() && <ul className="space-y-1 text-sm text-muted">{cons.split("\n").filter((l) => l.trim()).map((l, i) => (<li key={i}>－ {l}</li>))}</ul>}
+                </div>
+              )}
+            </aside>
+          )}
+
+          {kind === "list" && (
+            <p className="mb-2 text-xs text-muted">Tip: use <span className="font-mono">##</span> for each ranked entry (auto-numbered + TOC).</p>
+          )}
+
+          {/* Body */}
+          <div className="mt-5">
+            <div className="mb-1 flex items-center justify-end">
+              {tab === "rich" ? (
+                <button type="button" onClick={() => setTab("write")} className="text-xs font-medium text-muted hover:text-accent-bright">
+                  Edit as Markdown
+                </button>
+              ) : (
+                <button type="button" onClick={() => setTab("rich")} className="text-xs font-medium text-accent-bright hover:underline">
+                  ← Back to editor
+                </button>
+              )}
+            </div>
+
+            {tab === "rich" ? (
+              <>
+                <textarea name="body" value={body} readOnly hidden />
+                <RichEditor value={body} onChange={(md) => { setBody(md); onFormInput(); }} />
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border border-b-0 border-line bg-panel px-2 py-1.5">
+                  <button type="button" className={toolBtn} onClick={() => wrap("**", "**", "bold")} title="Bold (⌘B)"><strong>B</strong></button>
+                  <button type="button" className={toolBtn} onClick={() => wrap("*", "*", "italic")} title="Italic (⌘I)"><em>I</em></button>
+                  <span className="mx-1 h-4 w-px bg-line" />
+                  <button type="button" className={toolBtn} onClick={() => prefixLine("## ")}>H2</button>
+                  <button type="button" className={toolBtn} onClick={() => prefixLine("### ")}>H3</button>
+                  <button type="button" className={toolBtn} onClick={() => prefixLine("> ")} title="Quote"><Quote className="h-4 w-4" /></button>
+                  <button type="button" className={toolBtn} onClick={() => prefixLine("- ")} title="List">• List</button>
+                  <span className="mx-1 h-4 w-px bg-line" />
+                  <button type="button" className={toolBtn} onClick={() => wrap("[", "](https://)", "link text")} title="Link (⌘K)">Link</button>
+                  <button type="button" className={toolBtn} onClick={() => wrap("`", "`", "code")} title="Inline code"><code>{`<>`}</code></button>
+                  <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n```\ncode block\n```\n")} title="Code block">{"{ }"}</button>
+                  <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n\n| Column | Column |\n| --- | --- |\n| Cell | Cell |\n\n")} title="Table"><Table className="h-4 w-4" /></button>
+                  <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n\n---\n\n")} title="Divider"><Rule className="h-4 w-4" /></button>
+                  <button
+                    type="button"
+                    className={toolBtn}
+                    title="Embed video"
+                    onClick={() => {
+                      const url = window.prompt("Paste a YouTube or Vimeo URL to embed:");
+                      if (url?.trim()) insertAtCursor(`\n\n${url.trim()}\n\n`);
+                    }}
+                  >
+                    ▶ Video
+                  </button>
+                  <button type="button" className={toolBtn} onClick={() => wrap("||", "||", "spoiler")} title="Spoiler">Spoiler</button>
+                  <button type="button" className={toolBtn} onClick={() => insertAtCursor("\n\n:::note\nSomething worth highlighting.\n:::\n\n")} title="Callout (note / tip / warning / danger)">Callout</button>
+                  <button type="button" className={toolBtn} title="Footnote" onClick={insertFootnote}>Footnote</button>
+                  <button type="button" className={`${toolBtn} inline-flex items-center gap-1`} onClick={() => inlineFileRef.current?.click()} disabled={uploadingInline} title="Insert image">
+                    <ImageIcon className="h-4 w-4" /> {uploadingInline ? "Uploading…" : "Image"}
+                  </button>
+                  <input ref={inlineFileRef} type="file" accept="image/*" hidden onChange={onInlineFile} />
+                </div>
+                <textarea
+                  id="body"
+                  name="body"
+                  ref={bodyRef}
+                  rows={20}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  onKeyDown={onBodyKeyDown}
+                  onDrop={onBodyDrop}
+                  onPaste={onBodyPaste}
+                  className={`${input} rounded-t-none font-mono text-sm`}
+                />
+              </>
+            )}
+
+            <p className="mt-1.5 text-xs text-muted">
+              {words.toLocaleString()} words · ~{minutes} min read
+              {uploadError && <span className="ml-2 text-accent-bright">Upload failed: {uploadError}</span>}
+            </p>
+
+            {/* Accessibility + readability hints (all authors). */}
+            <div className="mt-3 rounded-xl border border-line bg-panel p-3">
+              <p className="kicker mb-2">Quality &amp; accessibility</p>
+              <ul className="grid gap-1.5 sm:grid-cols-2">
+                {lints.map((l) => (
+                  <li key={l.text} className={`text-sm ${l.ok ? "text-muted" : "text-gold"}`}>
+                    <span className={l.ok ? "text-accent-bright" : "text-gold"}>{l.ok ? "✓" : "!"}</span> {l.text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* ─────── Settings slide-over (the only non-canvas chrome) ─────── */}
+        {settingsOpen && (
+          <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setSettingsOpen(false)} aria-hidden />
         )}
-
-        <p className="mt-1.5 text-xs text-muted">
-          {words.toLocaleString()} words · ~{minutes} min read
-          {uploadError && <span className="ml-2 text-accent-bright">Upload failed: {uploadError}</span>}
-        </p>
-      </div>
-
-      {/* SEO — staff power-tool */}
-      {pro && (
-      <div className="grid gap-4 rounded-2xl border border-line bg-panel p-4 sm:grid-cols-2">
-        <div className="space-y-4">
-          <div>
-            <label className={label} htmlFor="metaDescription">Meta description (SEO)</label>
-            <textarea id="metaDescription" name="metaDescription" rows={3} value={metaDescription} onChange={(e) => setMetaDescription(e.target.value)} placeholder="Falls back to the standfirst." className={input} />
+        <aside
+          className={`fixed inset-y-0 right-0 z-50 flex w-[380px] max-w-[88vw] flex-col overflow-y-auto border-l border-line bg-ink p-4 shadow-2xl transition-transform ${settingsOpen ? "translate-x-0" : "translate-x-full"}`}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display font-semibold text-snow">Article settings</h2>
+            <button type="button" onClick={() => setSettingsOpen(false)} className="rounded-md px-2 py-1 text-muted hover:bg-accent/10 hover:text-accent-bright" aria-label="Close settings">✕</button>
           </div>
-          <div>
-            <label className={label} htmlFor="ogImageUrl">Social share image URL</label>
-            <input id="ogImageUrl" name="ogImageUrl" type="url" value={ogImageUrl} onChange={(e) => setOgImageUrl(e.target.value)} placeholder="Falls back to the hero / auto OG." className={input} />
-          </div>
-        </div>
-        <div>
-          <span className={label}>Publish checklist</span>
-          <ul className="space-y-1.5 rounded-xl border border-line bg-panel2 p-3 text-sm">
-            {checks.map((c) => (
-              <li key={c.text} className={c.ok ? "text-snow" : "text-muted"}>
-                <span className={c.ok ? "text-accent-bright" : "text-muted"}>{c.ok ? "✓" : "○"}</span> {c.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      )}
+          <div className="space-y-4">
 
-      {pro && collections.length > 0 && (
-        <div>
-          <span className={label}>Collections</span>
-          <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-panel p-3">
-            {collections.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm text-[#cdcdd4]">
-                <input type="checkbox" name="collectionIds" value={c.id} defaultChecked={assignedCollectionIds.includes(c.id)} className="h-4 w-4 accent-grape" />
-                {c.name}
+          {/* Details */}
+          <Section title="Details" defaultOpen>
+            <div>
+              <label className={label} htmlFor="kind">Type</label>
+              <select id="kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as ArticleKind)} className={input}>
+                <option value="standard">Article</option>
+                <option value="review">Review</option>
+                <option value="list">List / ranking</option>
+              </select>
+            </div>
+            <div>
+              <label className={label} htmlFor="categoryId">Category</label>
+              <select id="categoryId" name="categoryId" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); onFormInput(); }} className={input}>
+                <option value="">— None —</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className={label}>Movie / show</span>
+              <input type="hidden" name="titleId" value={titleId} />
+              <TitleAutocomplete
+                titles={titles.map((t) => ({ id: t.id, name: t.name }))}
+                value={titleId}
+                onChange={(id) => { setTitleId(id); onFormInput(); }}
+              />
+            </div>
+            <div>
+              <span className={label}>Tags</span>
+              <TagInput initial={tags} suggestions={allTags} onChange={onFormInput} />
+            </div>
+            {pro && isAdmin && (
+              <div>
+                <label className={label} htmlFor="authorId">Author</label>
+                <select id="authorId" name="authorId" defaultValue={article?.author_id ?? ""} className={input}>
+                  {!article?.author_id && <option value="">— Me —</option>}
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>{s.display_name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </Section>
+
+          {/* Review details */}
+          {kind === "review" && (
+            <Section title="Review details" defaultOpen>
+              <div>
+                <label className={label} htmlFor="reviewScore">Score (0–10)</label>
+                <input id="reviewScore" name="reviewScore" type="number" min="0" max="10" step="0.1" value={reviewScore} onChange={(e) => setReviewScore(e.target.value)} className={input} />
+                {state?.fieldErrors?.reviewScore && <p className="mt-1 text-xs text-accent-bright">{state.fieldErrors.reviewScore[0]}</p>}
+              </div>
+              <div>
+                <label className={label} htmlFor="whereToWatch">Where to watch</label>
+                <input id="whereToWatch" name="whereToWatch" value={whereToWatch} onChange={(e) => setWhereToWatch(e.target.value)} placeholder="Netflix, Max…" className={input} />
+              </div>
+              <div>
+                <label className={label} htmlFor="reviewVerdict">Verdict</label>
+                <textarea id="reviewVerdict" name="reviewVerdict" rows={2} value={reviewVerdict} onChange={(e) => setReviewVerdict(e.target.value)} className={input} />
+              </div>
+              <div>
+                <label className={label} htmlFor="pros">Pros (one per line)</label>
+                <textarea id="pros" name="pros" rows={3} value={pros} onChange={(e) => setPros(e.target.value)} className={input} />
+              </div>
+              <div>
+                <label className={label} htmlFor="cons">Cons (one per line)</label>
+                <textarea id="cons" name="cons" rows={3} value={cons} onChange={(e) => setCons(e.target.value)} className={input} />
+              </div>
+            </Section>
+          )}
+
+          {/* SEO & sharing — staff power-tool */}
+          {pro && (
+            <Section title="SEO & sharing">
+              <div>
+                <label className={label} htmlFor="metaDescription">Meta description</label>
+                <textarea id="metaDescription" name="metaDescription" rows={3} value={metaDescription} onChange={(e) => setMetaDescription(e.target.value)} placeholder="Falls back to the standfirst." className={input} />
+              </div>
+              <div>
+                <label className={label} htmlFor="ogImageUrl">Social share image URL</label>
+                <input id="ogImageUrl" name="ogImageUrl" type="url" value={ogImageUrl} onChange={(e) => setOgImageUrl(e.target.value)} placeholder="Falls back to the hero / auto OG." className={input} />
+              </div>
+              <div>
+                <span className={label}>Publish checklist</span>
+                <ul className="space-y-1.5 rounded-xl border border-line bg-panel2 p-3 text-sm">
+                  {checks.map((c) => (
+                    <li key={c.text} className={c.ok ? "text-snow" : "text-muted"}>
+                      <span className={c.ok ? "text-accent-bright" : "text-muted"}>{c.ok ? "✓" : "○"}</span> {c.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Section>
+          )}
+
+          {/* Publishing — staff power-tool */}
+          {pro && (
+            <Section title="Publishing">
+              <label className="flex items-center gap-2 text-sm text-[#cdcdd4]">
+                <input type="checkbox" name="featured" defaultChecked={article?.featured ?? false} className="h-4 w-4 accent-grape" />
+                Feature on the homepage
               </label>
-            ))}
+              {collections.length > 0 && (
+                <div>
+                  <span className={label}>Collections</span>
+                  <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-panel2 p-3">
+                    {collections.map((c) => (
+                      <label key={c.id} className="flex items-center gap-2 text-sm text-[#cdcdd4]">
+                        <input type="checkbox" name="collectionIds" value={c.id} defaultChecked={assignedCollectionIds.includes(c.id)} className="h-4 w-4 accent-grape" />
+                        {c.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div>
+                <label className={label} htmlFor="scheduledAt">Schedule publish</label>
+                <input id="scheduledAt" name="scheduledAt" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={input} />
+                <p className="mt-1 text-xs text-muted">Set a time, then use <span className="text-accent-bright">Schedule</span>. Publishing now clears it.</p>
+              </div>
+            </Section>
+          )}
+
+          {/* Advanced */}
+          <Section title="Advanced">
+            <div>
+              <label className={label} htmlFor="slug">URL slug</label>
+              <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={slugify(title)} className={`${input} font-mono text-sm`} />
+              <p className="mt-1 text-xs text-muted">/article/{slugPreview}</p>
+            </div>
+            <div>
+              <label className={label} htmlFor="heroUrlField">Cover image URL</label>
+              <input id="heroUrlField" type="url" value={hero} onChange={(e) => { setHero(e.target.value); onFormInput(); }} placeholder="https://…" className={input} />
+              <p className="mt-1 text-xs text-muted">Or set it visually on the canvas.</p>
+            </div>
+          </Section>
           </div>
-        </div>
-      )}
-
-      {pro && (
-        <label className="flex items-center gap-2 text-sm text-[#cdcdd4]">
-          <input type="checkbox" name="featured" defaultChecked={article?.featured ?? false} className="h-4 w-4 accent-grape" />
-          Feature on the homepage
-        </label>
-      )}
-
-      {pro && (
-        <div className="rounded-2xl border border-line bg-panel p-4">
-          <label className={label} htmlFor="scheduledAt">Schedule publish (optional)</label>
-          <input id="scheduledAt" name="scheduledAt" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={`${input} sm:w-72`} />
-          <p className="mt-1 text-xs text-muted">
-            Set a future time and use <span className="text-accent-bright">Schedule</span> — it goes live automatically.
-            Publishing now clears the schedule.
-          </p>
-        </div>
-      )}
-
-      {state?.error && <p className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-gold">{state.error}</p>}
-
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <button type="submit" name="status" value="draft" disabled={pending} className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright disabled:opacity-60">
-          Save draft
-        </button>
-        {pro && (
-          <button type="submit" name="status" value="draft" disabled={pending || !scheduledAt} title={scheduledAt ? "" : "Pick a date/time first"} className="rounded-full border border-accent/40 px-5 py-2.5 text-sm font-medium text-accent-bright hover:bg-accent/10 disabled:opacity-40">
-            Schedule
-          </button>
-        )}
-        <button type="submit" name="status" value="published" disabled={pending} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-60">
-          {pending ? "Saving…" : "Publish"}
-        </button>
-      </div>
+        </aside>
     </form>
   );
 }
