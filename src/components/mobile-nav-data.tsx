@@ -1,15 +1,16 @@
-import { getCategories } from "@/lib/queries";
 import { getCurrentProfile, isStaff } from "@/lib/dal";
 import { MobileNav } from "@/components/mobile-nav";
 
-/** Server wrapper: resolves categories + auth state for the mobile menu. */
+/** Server wrapper: resolves auth state + profile for the mobile menu. */
 export async function MobileNavData() {
-  const [categories, profile] = await Promise.all([getCategories(), getCurrentProfile()]);
+  const profile = await getCurrentProfile();
   return (
     <MobileNav
-      categories={categories.map((c) => ({ slug: c.slug, name: c.name }))}
       authed={Boolean(profile)}
       isStaff={profile ? isStaff(profile.role) : false}
+      username={profile?.username ?? null}
+      displayName={profile?.display_name ?? ""}
+      avatarUrl={profile?.avatar_url ?? null}
     />
   );
 }

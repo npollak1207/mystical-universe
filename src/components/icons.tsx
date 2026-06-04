@@ -213,3 +213,67 @@ export function Plus({ className }: IconProps) {
     </svg>
   );
 }
+
+export function Home({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M9 22V12h6v10" />
+    </svg>
+  );
+}
+
+export function User({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
+export function Users({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+export function List({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </svg>
+  );
+}
+
+export function Settings({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M21 4H14M10 4H3M21 12H12M8 12H3M21 20H16M12 20H3" />
+      <path d="M14 2v4M8 10v4M16 18v4" />
+    </svg>
+  );
+}
+
+export function ChevronDown({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function LogOut({ className }: IconProps) {
+  return (
+    <svg {...base(className)}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  );
+}

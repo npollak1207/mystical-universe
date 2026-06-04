@@ -6,7 +6,8 @@ import { getUnreadNotificationCount } from "@/lib/social";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { MobileNavData } from "@/components/mobile-nav-data";
-import { Search, Mail, Pen } from "@/components/icons";
+import { SearchBar } from "@/components/search-bar";
+import { Mail, Pen } from "@/components/icons";
 
 // Social-first primary nav: discover, browse, watch, join.
 const NAV = [
@@ -47,13 +48,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
-          <Link
-            href="/search"
-            aria-label="Search"
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition hover:border-accent hover:text-snow sm:inline-flex"
-          >
-            <Search />
-          </Link>
+          <SearchBar className="hidden w-52 md:block lg:w-64" enableShortcut />
           <Suspense fallback={<div className="h-9 w-20" />}>
             <AuthMenu />
           </Suspense>

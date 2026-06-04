@@ -27,7 +27,12 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         )}
       </div>
       <div className="rounded-2xl border border-line bg-panel p-3">
-        <MessageThread conversationId={id} initialMessages={conv.messages} meId={profile.id} />
+        <MessageThread
+          conversationId={id}
+          initialMessages={conv.messages}
+          meId={profile.id}
+          otherLastReadAt={conv.otherLastReadAt}
+        />
       </div>
     </div>
   );

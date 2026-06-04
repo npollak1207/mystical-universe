@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ARTICLE_SELECT, mapArticle, type RawArticle } from "@/lib/queries";
 import { LIVE_WINDOW_MS } from "@/lib/party-status";
+import { searchTmdb, type TmdbResult } from "@/lib/tmdb";
 import type {
   ArticleWithRelations,
   FollowTarget,
@@ -512,16 +513,19 @@ export type ConversationSummary = {
   other: Pick<Profile, "id" | "username" | "display_name" | "avatar_url"> | null;
   lastMessage: string | null;
   updatedAt: string;
+  unread: boolean;
 };
 
 export async function getConversations(userId: string): Promise<ConversationSummary[]> {
   const supabase = await createSupabaseServerClient();
   const { data: parts } = await supabase
     .from("conversation_participants")
-    .select("conversation_id")
+    .select("conversation_id, last_read_at")
     .eq("user_id", userId);
-  const convIds = (parts ?? []).map((r) => (r as { conversation_id: string }).conversation_id);
+  const partRows = (parts ?? []) as { conversation_id: string; last_read_at: string | null }[];
+  const convIds = partRows.map((r) => r.conversation_id);
   if (convIds.length === 0) return [];
+  const readBy = new Map(partRows.map((r) => [r.conversation_id, r.last_read_at]));
 
   const [{ data: convs }, { data: others }, { data: msgs }] = await Promise.all([
     supabase.from("conversations").select("id, updated_at").in("id", convIds).order("updated_at", { ascending: false }),
@@ -532,7 +536,7 @@ export async function getConversations(userId: string): Promise<ConversationSumm
       .neq("user_id", userId),
     supabase
       .from("messages")
-      .select("conversation_id, body, created_at")
+      .select("conversation_id, body, created_at, sender_id")
       .in("conversation_id", convIds)
       .order("created_at", { ascending: false }),
   ]);
@@ -541,39 +545,56 @@ export async function getConversations(userId: string): Promise<ConversationSumm
   for (const o of (others ?? []) as Record<string, unknown>[]) {
     otherBy.set(o.conversation_id as string, one(o.user as Maybe<NonNullable<ConversationSummary["other"]>>));
   }
-  const lastBy = new Map<string, string>();
-  for (const m of (msgs ?? []) as { conversation_id: string; body: string }[]) {
-    if (!lastBy.has(m.conversation_id)) lastBy.set(m.conversation_id, m.body);
+  // Newest message per conversation (the rows arrive newest-first).
+  const lastBy = new Map<string, { body: string; created_at: string; sender_id: string }>();
+  for (const m of (msgs ?? []) as { conversation_id: string; body: string; created_at: string; sender_id: string }[]) {
+    if (!lastBy.has(m.conversation_id)) lastBy.set(m.conversation_id, m);
   }
 
-  return ((convs ?? []) as { id: string; updated_at: string }[]).map((c) => ({
-    id: c.id,
-    other: otherBy.get(c.id) ?? null,
-    lastMessage: lastBy.get(c.id) ?? null,
-    updatedAt: c.updated_at,
-  }));
+  return ((convs ?? []) as { id: string; updated_at: string }[]).map((c) => {
+    const last = lastBy.get(c.id);
+    const readAt = readBy.get(c.id) ?? null;
+    const unread = Boolean(
+      last && last.sender_id !== userId && (!readAt || new Date(readAt) < new Date(last.created_at)),
+    );
+    return {
+      id: c.id,
+      other: otherBy.get(c.id) ?? null,
+      lastMessage: last?.body ?? null,
+      updatedAt: c.updated_at,
+      unread,
+    };
+  });
 }
 
-export async function getConversation(
-  id: string,
-  userId: string,
-): Promise<{ other: ConversationSummary["other"]; messages: { id: string; sender_id: string; body: string; created_at: string }[] } | null> {
+export type ConversationDetail = {
+  other: ConversationSummary["other"];
+  otherLastReadAt: string | null;
+  messages: { id: string; sender_id: string; body: string; created_at: string }[];
+};
+
+export async function getConversation(id: string, userId: string): Promise<ConversationDetail | null> {
   const supabase = await createSupabaseServerClient();
   const { data: parts } = await supabase
     .from("conversation_participants")
-    .select("user_id, user:profiles(id, username, display_name, avatar_url)")
+    .select("user_id, last_read_at, user:profiles(id, username, display_name, avatar_url)")
     .eq("conversation_id", id);
   const rows = (parts ?? []) as Record<string, unknown>[];
   if (!rows.some((r) => r.user_id === userId)) return null; // not a member (RLS also blocks)
   const otherRow = rows.find((r) => r.user_id !== userId);
   const other = otherRow ? one(otherRow.user as Maybe<NonNullable<ConversationSummary["other"]>>) : null;
+  const otherLastReadAt = (otherRow?.last_read_at as string | null) ?? null;
 
   const { data: messages } = await supabase
     .from("messages")
     .select("id, sender_id, body, created_at")
     .eq("conversation_id", id)
     .order("created_at", { ascending: true });
-  return { other, messages: (messages ?? []) as { id: string; sender_id: string; body: string; created_at: string }[] };
+  return {
+    other,
+    otherLastReadAt,
+    messages: (messages ?? []) as { id: string; sender_id: string; body: string; created_at: string }[],
+  };
 }
 
 export type ProfileCard = Pick<Profile, "id" | "username" | "display_name" | "avatar_url" | "bio">;
@@ -611,6 +632,96 @@ export async function searchPosts(
   const posts = rows.map((r) => mapPost(r, liked));
   await hydrate(supabase, posts, viewerId);
   return posts;
+}
+
+export type SuggestKind = "title" | "person" | "article" | "post" | "list" | "tag" | "collection";
+
+export type SuggestItem = {
+  id: string;
+  kind: SuggestKind;
+  group: string;
+  href: string;
+  primary: string;
+  sub?: string | null;
+  avatar?: { name: string; src: string | null };
+};
+
+export type SearchSuggestions = { items: SuggestItem[] };
+
+/**
+ * Typeahead suggestions for the header/menu search bar. Searches across
+ * everything — local titles, the live TMDB catalog (so *any* movie/TV is
+ * findable), people, articles, posts, lists, tags, and collections — and
+ * returns a single priority-ordered list. Kept cheap (minimal columns, small
+ * per-source limits, plain ILIKE so it can't throw) since it fires on every
+ * debounced keystroke.
+ */
+export async function getSearchSuggestions(query: string): Promise<SearchSuggestions> {
+  const term = query.trim();
+  if (!term) return { items: [] };
+  const supabase = await createSupabaseServerClient();
+  const like = `%${term.replace(/[%,]/g, " ")}%`;
+
+  const dbBatch = Promise.all([
+    supabase.from("titles").select("id, slug, name, release_date, tmdb_id").ilike("name", like).limit(4),
+    supabase.from("profiles").select("id, username, display_name, avatar_url").or(`username.ilike.${like},display_name.ilike.${like}`).limit(3),
+    supabase.from("articles").select("id, title, slug").eq("status", "published").ilike("title", like).limit(3),
+    supabase.from("posts").select("id, body").ilike("body", like).order("created_at", { ascending: false }).limit(3),
+    supabase.from("user_lists").select("id, title").eq("is_public", true).ilike("title", like).limit(3),
+    supabase.from("tags").select("id, slug, name").ilike("name", like).limit(3),
+    supabase.from("collections").select("id, slug, name").ilike("name", like).limit(2),
+  ]);
+
+  // TMDB is a network call — run it alongside the DB batch and never let it
+  // reject the whole lookup.
+  const [dbResults, tmdb] = await Promise.all([
+    dbBatch,
+    searchTmdb(term).catch(() => [] as TmdbResult[]),
+  ]);
+  const [titlesRes, peopleRes, articlesRes, postsRes, listsRes, tagsRes, collsRes] = dbResults;
+
+  const year = (d: string | null) => (d ? d.slice(0, 4) : null);
+  const items: SuggestItem[] = [];
+
+  // Titles: local rows first, then TMDB results not already in the catalog.
+  const localTitles = (titlesRes.data ?? []) as {
+    id: string; slug: string; name: string; release_date: string | null; tmdb_id: number | null;
+  }[];
+  const localTmdbIds = new Set(localTitles.map((t) => t.tmdb_id).filter((n): n is number => n != null));
+  const localNames = new Set(localTitles.map((t) => t.name.toLowerCase()));
+  for (const t of localTitles) {
+    items.push({ id: `title-${t.id}`, kind: "title", group: "Titles", href: `/title/${t.slug}`, primary: t.name, sub: year(t.release_date) });
+  }
+  let titleCount = localTitles.length;
+  for (const t of tmdb) {
+    if (titleCount >= 5) break;
+    // Skip TMDB rows already covered by a local title (by id or name) so we
+    // don't show the same movie twice with two different links.
+    if (localTmdbIds.has(t.tmdbId) || localNames.has(t.name.toLowerCase())) continue;
+    items.push({ id: `tmdb-${t.tmdbId}`, kind: "title", group: "Titles", href: `/title/tmdb/${t.mediaType}/${t.tmdbId}`, primary: t.name, sub: t.year ? String(t.year) : null });
+    titleCount++;
+  }
+
+  for (const p of (peopleRes.data ?? []) as { id: string; username: string; display_name: string; avatar_url: string | null }[]) {
+    items.push({ id: `person-${p.id}`, kind: "person", group: "People", href: `/author/${p.username}`, primary: p.display_name, sub: `@${p.username}`, avatar: { name: p.display_name, src: p.avatar_url } });
+  }
+  for (const a of (articlesRes.data ?? []) as { id: string; title: string; slug: string }[]) {
+    items.push({ id: `article-${a.id}`, kind: "article", group: "Articles", href: `/article/${a.slug}`, primary: a.title });
+  }
+  for (const p of (postsRes.data ?? []) as { id: string; body: string }[]) {
+    items.push({ id: `post-${p.id}`, kind: "post", group: "Posts", href: `/post/${p.id}`, primary: p.body });
+  }
+  for (const l of (listsRes.data ?? []) as { id: string; title: string }[]) {
+    items.push({ id: `list-${l.id}`, kind: "list", group: "Lists", href: `/list/${l.id}`, primary: l.title });
+  }
+  for (const t of (tagsRes.data ?? []) as { id: string; slug: string; name: string }[]) {
+    items.push({ id: `tag-${t.id}`, kind: "tag", group: "Tags", href: `/tag/${t.slug}`, primary: t.name });
+  }
+  for (const c of (collsRes.data ?? []) as { id: string; slug: string; name: string }[]) {
+    items.push({ id: `coll-${c.id}`, kind: "collection", group: "Collections", href: `/collection/${c.slug}`, primary: c.name });
+  }
+
+  return { items };
 }
 
 /** Suggested people to follow: highest-spotlight profiles the viewer doesn't follow yet. */
@@ -1108,6 +1219,7 @@ export async function getUserLists(ownerId: string): Promise<ListWithCount[]> {
     .from("user_lists")
     .select("*, user_list_items(count)")
     .eq("owner_id", ownerId)
+    .neq("slug", FAVORITES_SLUG)
     .order("created_at", { ascending: false });
   return ((data ?? []) as unknown as (UserList & { user_list_items: { count: number }[] })[]).map(
     (l) => {
@@ -1164,4 +1276,97 @@ export async function getUserRatings(userId: string, limit = 24): Promise<RatedT
   return ((data ?? []) as unknown as { score: number; title: TitleEntity | null }[])
     .filter((r) => r.title)
     .map((r) => ({ ...(r.title as TitleEntity), score: Number(r.score) }));
+}
+
+// ----- Favorite titles (stored as a reserved per-user list) ----------------
+
+/** Reserved slug for the auto-managed "Favorites" list; hidden from normal lists. */
+export const FAVORITES_SLUG = "favorites";
+
+/** The titles a user has pinned as favorites (in pin order). */
+export async function getFavoriteTitles(userId: string, limit = 8): Promise<TitleEntity[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data: list } = await supabase
+    .from("user_lists")
+    .select("id")
+    .eq("owner_id", userId)
+    .eq("slug", FAVORITES_SLUG)
+    .maybeSingle();
+  if (!list) return [];
+  const { data } = await supabase
+    .from("user_list_items")
+    .select("position, title:titles(*)")
+    .eq("list_id", (list as { id: string }).id)
+    .order("position", { ascending: true })
+    .limit(limit);
+  return ((data ?? []) as unknown as { title: TitleEntity | null }[])
+    .map((r) => r.title)
+    .filter((t): t is TitleEntity => Boolean(t));
+}
+
+// ----- Follower / following lists ------------------------------------------
+
+async function profilesByIds(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  ids: string[],
+): Promise<ProfileCard[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, username, display_name, avatar_url, bio")
+    .in("id", ids);
+  // Preserve the incoming id order (follows are returned newest-first).
+  const byId = new Map((data ?? []).map((p) => [(p as ProfileCard).id, p as ProfileCard]));
+  return ids.map((id) => byId.get(id)).filter((p): p is ProfileCard => Boolean(p));
+}
+
+/** Profiles that follow `profileId` (newest first). */
+export async function getFollowers(profileId: string, limit = 60): Promise<ProfileCard[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("follows")
+    .select("follower_id, created_at")
+    .eq("target_type", "user")
+    .eq("target_id", profileId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return profilesByIds(supabase, (data ?? []).map((r) => (r as { follower_id: string }).follower_id));
+}
+
+/** Profiles that `profileId` follows (newest first). */
+export async function getFollowing(profileId: string, limit = 60): Promise<ProfileCard[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("follows")
+    .select("target_id, created_at")
+    .eq("follower_id", profileId)
+    .eq("target_type", "user")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return profilesByIds(supabase, (data ?? []).map((r) => (r as { target_id: string }).target_id));
+}
+
+// ----- Taste summary (watched / rated counts, avg score, top genres) -------
+
+export type TitleTaste = { watched: number; rated: number; avgScore: number | null; topGenres: string[] };
+
+export async function getTitleTaste(userId: string): Promise<TitleTaste> {
+  const supabase = await createSupabaseServerClient();
+  const [watchHead, scoresRes, genreRes] = await Promise.all([
+    supabase.from("title_watch").select("*", { count: "exact", head: true }).eq("user_id", userId),
+    supabase.from("title_ratings").select("score").eq("user_id", userId),
+    supabase.from("title_ratings").select("title:titles(genres)").eq("user_id", userId).limit(200),
+  ]);
+
+  const scores = ((scoresRes.data ?? []) as { score: number }[]).map((r) => Number(r.score));
+  const rated = scores.length;
+  const avgScore = rated ? Math.round((scores.reduce((a, b) => a + b, 0) / rated) * 10) / 10 : null;
+
+  const counts = new Map<string, number>();
+  for (const row of (genreRes.data ?? []) as unknown as { title: { genres: string[] | null } | null }[]) {
+    for (const g of row.title?.genres ?? []) counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+  const topGenres = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([g]) => g);
+
+  return { watched: watchHead.count ?? 0, rated, avgScore, topGenres };
 }
