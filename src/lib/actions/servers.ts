@@ -79,6 +79,7 @@ export async function createChannel(formData: FormData) {
   await requireProfile();
   const serverId = formData.get("serverId") as string;
   const slug = formData.get("slug") as string;
+  const categoryId = (formData.get("categoryId") as string) || null;
   const p = ChannelSchema.parse({
     name: formData.get("name"),
     kind: formData.get("kind") || "text",
@@ -89,6 +90,7 @@ export async function createChannel(formData: FormData) {
     .from("channels")
     .insert({
       server_id: serverId,
+      category_id: categoryId,
       name: slugify(p.name) || p.name,
       kind: p.kind,
       topic: p.topic || null,
@@ -97,6 +99,18 @@ export async function createChannel(formData: FormData) {
     .single();
   revalidatePath(`/servers/${slug}`);
   if (data?.id) redirect(`/servers/${slug}/${data.id}`);
+  redirect(`/servers/${slug}`);
+}
+
+export async function createCategory(formData: FormData) {
+  await requireProfile();
+  const serverId = formData.get("serverId") as string;
+  const slug = formData.get("slug") as string;
+  const name = ((formData.get("name") as string) || "").trim();
+  if (!serverId || !name) redirect(`/servers/${slug}`);
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("channel_categories").insert({ server_id: serverId, name });
+  revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
 

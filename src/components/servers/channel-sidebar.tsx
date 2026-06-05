@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { Channel, ServerRole, ServerInvite } from "@/lib/database.types";
-import { createChannel, createInvite, deleteInvite, leaveServer } from "@/lib/actions/servers";
+import type { Channel, ChannelCategory, ServerRole, ServerInvite } from "@/lib/database.types";
+import { createChannel, createCategory, createInvite, deleteInvite, leaveServer } from "@/lib/actions/servers";
 import { VoicePresenceChannels } from "@/components/servers/voice-presence-channels";
 
 const inp =
@@ -50,6 +50,7 @@ function ChannelGroup({
 export function ChannelSidebar({
   server,
   channels,
+  categories,
   activeChannelId,
   role,
   invites,
@@ -57,6 +58,7 @@ export function ChannelSidebar({
 }: {
   server: { id: string; slug: string; name: string };
   channels: Channel[];
+  categories: ChannelCategory[];
   activeChannelId?: string;
   role: ServerRole | null;
   invites: ServerInvite[];
@@ -66,6 +68,10 @@ export function ChannelSidebar({
   const text = channels.filter((c) => c.kind === "text");
   const voice = channels.filter((c) => c.kind === "voice");
   const unread = new Set(unreadChannelIds);
+
+  const knownCat = new Set(categories.map((c) => c.id));
+  const uncategorized = text.filter((c) => !c.category_id || !knownCat.has(c.category_id));
+  const inCategory = (catId: string) => text.filter((c) => c.category_id === catId);
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-panel">
@@ -79,23 +85,45 @@ export function ChannelSidebar({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
-        <ChannelGroup label="Text channels" prefix="#" channels={text} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
+        <ChannelGroup label="Text channels" prefix="#" channels={uncategorized} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
+        {categories.map((cat) => (
+          <ChannelGroup key={cat.id} label={cat.name} prefix="#" channels={inCategory(cat.id)} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
+        ))}
         <VoicePresenceChannels serverId={server.id} slug={server.slug} channels={voice} activeChannelId={activeChannelId} />
 
         {canManage && (
-          <details className="px-2">
-            <summary className="cursor-pointer text-xs text-muted hover:text-accent-bright">+ Create channel</summary>
-            <form action={createChannel} className="mt-2 space-y-2">
-              <input type="hidden" name="serverId" value={server.id} />
-              <input type="hidden" name="slug" value={server.slug} />
-              <input name="name" required placeholder="channel-name" className={inp} />
-              <select name="kind" defaultValue="text" className={inp}>
-                <option value="text">Text channel</option>
-                <option value="voice">Voice channel</option>
-              </select>
-              <button className="btn-neon w-full px-3 py-1.5 text-xs">Create</button>
-            </form>
-          </details>
+          <div className="space-y-2 px-2">
+            <details>
+              <summary className="cursor-pointer text-xs text-muted hover:text-accent-bright">+ Create channel</summary>
+              <form action={createChannel} className="mt-2 space-y-2">
+                <input type="hidden" name="serverId" value={server.id} />
+                <input type="hidden" name="slug" value={server.slug} />
+                <input name="name" required placeholder="channel-name" className={inp} />
+                <select name="kind" defaultValue="text" className={inp}>
+                  <option value="text">Text channel</option>
+                  <option value="voice">Voice channel</option>
+                </select>
+                {categories.length > 0 && (
+                  <select name="categoryId" defaultValue="" className={inp}>
+                    <option value="">No category</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                )}
+                <button className="btn-neon w-full px-3 py-1.5 text-xs">Create</button>
+              </form>
+            </details>
+            <details>
+              <summary className="cursor-pointer text-xs text-muted hover:text-accent-bright">+ Create category</summary>
+              <form action={createCategory} className="mt-2 flex gap-2">
+                <input type="hidden" name="serverId" value={server.id} />
+                <input type="hidden" name="slug" value={server.slug} />
+                <input name="name" required placeholder="Category name" className={inp} />
+                <button className="btn-neon px-3 py-1.5 text-xs">Add</button>
+              </form>
+            </details>
+          </div>
         )}
       </div>
 

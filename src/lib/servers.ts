@@ -78,6 +78,17 @@ export async function getMyRole(serverId: string, userId: string): Promise<Serve
   return (data as { role: ServerRole } | null)?.role ?? null;
 }
 
+export async function getServerCategories(serverId: string): Promise<import("@/lib/database.types").ChannelCategory[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("channel_categories")
+    .select("*")
+    .eq("server_id", serverId)
+    .order("position", { ascending: true })
+    .order("name", { ascending: true });
+  return (data as import("@/lib/database.types").ChannelCategory[]) ?? [];
+}
+
 export async function getServerChannels(serverId: string): Promise<Channel[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase

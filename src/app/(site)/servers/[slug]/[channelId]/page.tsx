@@ -5,6 +5,7 @@ import {
   getServerBySlug,
   getMyRole,
   getServerChannels,
+  getServerCategories,
   getChannel,
   getChannelMessages,
   getChannelReactions,
@@ -36,9 +37,10 @@ export default async function ChannelPage({
   if (!role && !server.is_public) redirect("/servers");
 
   const canManage = role === "owner" || role === "admin";
-  const [mine, channels, channel, members, invites] = await Promise.all([
+  const [mine, channels, categories, channel, members, invites] = await Promise.all([
     getMyServers(profile.id),
     getServerChannels(server.id),
+    getServerCategories(server.id),
     getChannel(channelId),
     getServerMembers(server.id),
     canManage ? getServerInvites(server.id) : Promise.resolve([]),
@@ -59,6 +61,7 @@ export default async function ChannelPage({
       <ChannelSidebar
         server={{ id: server.id, slug: server.slug, name: server.name }}
         channels={channels}
+        categories={categories}
         activeChannelId={channel.id}
         role={role}
         invites={invites}
