@@ -14,6 +14,7 @@ import { ServerRail } from "@/components/servers/server-rail";
 import { ChannelSidebar } from "@/components/servers/channel-sidebar";
 import { MemberList } from "@/components/servers/member-list";
 import { ChannelChat } from "@/components/servers/channel-chat";
+import { VoiceChannelPanel } from "@/components/servers/voice-channel-panel";
 
 export const unstable_instant = false;
 
@@ -71,15 +72,13 @@ export default async function ChannelPage({
             canSend={!!role}
             canModerate={canManage}
           />
+        ) : role ? (
+          <VoiceChannelPanel channelId={channel.id} channelName={channel.name} />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <p className="text-5xl">🔊</p>
             <p className="font-display text-lg font-semibold text-snow">{channel.name}</p>
-            <p className="max-w-sm text-sm text-muted">
-              Voice channels are coming next — they’ll connect through LiveKit for real-time audio,
-              speaking indicators, and screen share.
-            </p>
-            <button disabled className="btn-neon px-5 py-2.5 text-sm opacity-50">Join voice (soon)</button>
+            <p className="max-w-sm text-sm text-muted">Join this server to use voice.</p>
           </div>
         )}
       </main>

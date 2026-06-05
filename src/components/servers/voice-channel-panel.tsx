@@ -1,0 +1,118 @@
+"use client";
+
+import { useState } from "react";
+import {
+  LiveKitRoom,
+  RoomAudioRenderer,
+  useParticipants,
+  useLocalParticipant,
+} from "@livekit/components-react";
+import "@livekit/components-styles";
+
+type Conn = { token: string; url: string };
+
+/** Join/leave a LiveKit voice room scoped to one channel. */
+export function VoiceChannelPanel({
+  channelId,
+  channelName,
+}: {
+  channelId: string;
+  channelName: string;
+}) {
+  const [conn, setConn] = useState<Conn | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
+
+  async function join() {
+    setJoining(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/livekit/token?channel=${channelId}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Couldn’t join voice.");
+      setConn(data as Conn);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t join voice.");
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  if (!conn) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+        <p className="text-5xl">🔊</p>
+        <p className="font-display text-lg font-semibold text-snow">{channelName}</p>
+        <p className="max-w-sm text-sm text-muted">Real-time voice. Others in the channel will hear you.</p>
+        <button onClick={join} disabled={joining} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-50">
+          {joining ? "Connecting…" : "Join voice"}
+        </button>
+        {error && <p className="text-sm text-accent-bright">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <LiveKitRoom
+      token={conn.token}
+      serverUrl={conn.url}
+      connect
+      audio
+      video={false}
+      onDisconnected={() => setConn(null)}
+      className="flex flex-1 flex-col"
+    >
+      <RoomAudioRenderer />
+      <VoiceStage onLeave={() => setConn(null)} />
+    </LiveKitRoom>
+  );
+}
+
+function VoiceStage({ onLeave }: { onLeave: () => void }) {
+  const participants = useParticipants();
+  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto p-6">
+        <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted">
+          In voice — {participants.length}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          {participants.map((p) => (
+            <div
+              key={p.sid}
+              className={`flex w-28 flex-col items-center gap-2 rounded-2xl border p-4 transition ${
+                p.isSpeaking ? "border-accent bg-accent/10" : "border-line bg-panel2"
+              }`}
+            >
+              <div
+                className={`grid h-14 w-14 place-items-center rounded-full text-lg font-bold text-snow ${
+                  p.isSpeaking ? "bg-accent text-ink" : "bg-panel"
+                }`}
+              >
+                {(p.name || p.identity).slice(0, 1).toUpperCase()}
+              </div>
+              <span className="truncate text-xs text-[#cdcdd4]">{p.name || "Member"}</span>
+              {!p.isMicrophoneEnabled && <span className="text-[10px] text-muted">muted</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-center gap-3 border-t border-line py-4">
+        <button
+          onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+          className={`rounded-full px-5 py-2.5 text-sm font-medium ${
+            isMicrophoneEnabled ? "bg-panel2 text-snow hover:bg-panel" : "bg-accent text-ink"
+          }`}
+        >
+          {isMicrophoneEnabled ? "Mute" : "Unmute"}
+        </button>
+        <button onClick={onLeave} className="rounded-full bg-rose-500/90 px-5 py-2.5 text-sm font-medium text-white hover:bg-rose-500">
+          Leave
+        </button>
+      </div>
+    </div>
+  );
+}
