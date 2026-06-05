@@ -8,6 +8,7 @@ import {
   getChannel,
   getChannelMessages,
   getChannelReactions,
+  getUnreadChannelIds,
   getServerMembers,
   getServerInvites,
 } from "@/lib/servers";
@@ -44,6 +45,9 @@ export default async function ChannelPage({
   ]);
   if (!channel || channel.server_id !== server.id) notFound();
 
+  const textChannelIds = channels.filter((c) => c.kind === "text").map((c) => c.id);
+  const unreadChannelIds = role ? await getUnreadChannelIds(textChannelIds, profile.id) : [];
+
   const [messages, reactions] =
     channel.kind === "text"
       ? await Promise.all([getChannelMessages(channel.id), getChannelReactions(channel.id)])
@@ -58,6 +62,7 @@ export default async function ChannelPage({
         activeChannelId={channel.id}
         role={role}
         invites={invites}
+        unreadChannelIds={unreadChannelIds}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">

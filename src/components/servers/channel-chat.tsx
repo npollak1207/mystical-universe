@@ -9,6 +9,7 @@ import {
   deleteChannelMessage,
   editChannelMessage,
   toggleReaction,
+  markChannelRead,
 } from "@/lib/actions/servers";
 import { Avatar } from "@/components/avatar";
 import type { ChannelMessage } from "@/lib/database.types";
@@ -65,6 +66,11 @@ export function ChannelChat({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Clear this channel's unread badge on open.
+  useEffect(() => {
+    void markChannelRead(channelId);
+  }, [channelId]);
 
   async function resolveSender(id: string) {
     const { data } = await supabase

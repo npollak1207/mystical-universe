@@ -181,6 +181,18 @@ export async function editChannelMessage(formData: FormData) {
   await supabase.from("channel_messages").update({ body, edited_at: new Date().toISOString() }).eq("id", id);
 }
 
+/** Mark a channel read up to now (clears its unread badge). */
+export async function markChannelRead(channelId: string) {
+  const profile = await requireProfile();
+  const supabase = await createSupabaseServerClient();
+  await supabase
+    .from("channel_reads")
+    .upsert(
+      { channel_id: channelId, user_id: profile.id, last_read_at: new Date().toISOString() },
+      { onConflict: "channel_id,user_id" },
+    );
+}
+
 export async function deleteChannelMessage(formData: FormData) {
   await requireProfile();
   const id = formData.get("id") as string;

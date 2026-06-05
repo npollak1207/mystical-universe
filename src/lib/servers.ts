@@ -109,6 +109,32 @@ export async function getChannelMessages(
   return ((data ?? []) as unknown as ChannelMessageWithSender[]).reverse();
 }
 
+/** Which of the given channels have messages newer than the user last read. */
+export async function getUnreadChannelIds(channelIds: string[], userId: string): Promise<string[]> {
+  if (channelIds.length === 0) return [];
+  const supabase = await createSupabaseServerClient();
+  const [{ data: reads }, { data: msgs }] = await Promise.all([
+    supabase.from("channel_reads").select("channel_id, last_read_at").eq("user_id", userId).in("channel_id", channelIds),
+    supabase
+      .from("channel_messages")
+      .select("channel_id, created_at")
+      .in("channel_id", channelIds)
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
+  const lastRead = new Map((reads ?? []).map((r) => [r.channel_id as string, r.last_read_at as string]));
+  const latest = new Map<string, string>();
+  for (const m of (msgs ?? []) as { channel_id: string; created_at: string }[]) {
+    if (!latest.has(m.channel_id)) latest.set(m.channel_id, m.created_at); // ordered desc → first is newest
+  }
+  const unread: string[] = [];
+  for (const [cid, t] of latest) {
+    const lr = lastRead.get(cid);
+    if (!lr || new Date(t).getTime() > new Date(lr).getTime()) unread.push(cid);
+  }
+  return unread;
+}
+
 export async function getChannelReactions(channelId: string): Promise<
   { message_id: string; emoji: string; user_id: string }[]
 > {

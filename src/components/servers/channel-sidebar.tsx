@@ -11,12 +11,14 @@ function ChannelGroup({
   channels,
   slug,
   activeChannelId,
+  unread,
 }: {
   label: string;
   prefix: string;
   channels: Channel[];
   slug: string;
   activeChannelId?: string;
+  unread: Set<string>;
 }) {
   if (channels.length === 0) return null;
   return (
@@ -25,13 +27,16 @@ function ChannelGroup({
       <ul className="mt-1">
         {channels.map((c) => {
           const active = c.id === activeChannelId;
+          const isUnread = !active && unread.has(c.id);
           return (
             <li key={c.id}>
               <Link
                 href={`/servers/${slug}/${c.id}`}
-                className={`block truncate rounded-md px-2 py-1 text-sm ${active ? "bg-panel2 text-snow" : "text-[#cdcdd4] hover:bg-panel2/60 hover:text-snow"}`}
+                className={`flex items-center gap-2 truncate rounded-md px-2 py-1 text-sm ${active ? "bg-panel2 text-snow" : isUnread ? "font-semibold text-snow hover:bg-panel2/60" : "text-[#cdcdd4] hover:bg-panel2/60 hover:text-snow"}`}
               >
-                <span className="text-muted">{prefix}</span> {c.name}
+                <span className="text-muted">{prefix}</span>
+                <span className="truncate">{c.name}</span>
+                {isUnread && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-accent" />}
               </Link>
             </li>
           );
@@ -47,26 +52,34 @@ export function ChannelSidebar({
   activeChannelId,
   role,
   invites,
+  unreadChannelIds = [],
 }: {
   server: { id: string; slug: string; name: string };
   channels: Channel[];
   activeChannelId?: string;
   role: ServerRole | null;
   invites: ServerInvite[];
+  unreadChannelIds?: string[];
 }) {
   const canManage = role === "owner" || role === "admin";
   const text = channels.filter((c) => c.kind === "text");
   const voice = channels.filter((c) => c.kind === "voice");
+  const unread = new Set(unreadChannelIds);
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <span className="truncate font-display font-semibold text-snow">{server.name}</span>
+        {canManage && (
+          <Link href={`/servers/${server.slug}/settings`} aria-label="Server settings" className="text-muted hover:text-accent-bright">
+            ⚙︎
+          </Link>
+        )}
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
-        <ChannelGroup label="Text channels" prefix="#" channels={text} slug={server.slug} activeChannelId={activeChannelId} />
-        <ChannelGroup label="Voice channels" prefix="🔊" channels={voice} slug={server.slug} activeChannelId={activeChannelId} />
+        <ChannelGroup label="Text channels" prefix="#" channels={text} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
+        <ChannelGroup label="Voice channels" prefix="🔊" channels={voice} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
 
         {canManage && (
           <details className="px-2">
