@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -18,13 +19,32 @@ type Conn = { token: string; url: string };
 export function VoiceChannelPanel({
   channelId,
   channelName,
+  serverId,
+  me,
 }: {
   channelId: string;
   channelName: string;
+  serverId: string;
+  me: { id: string; name: string; avatar: string | null };
 }) {
   const [conn, setConn] = useState<Conn | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+
+  // While connected, broadcast voice presence for the server sidebar.
+  useEffect(() => {
+    if (!conn) return;
+    const supabase = createSupabaseBrowserClient();
+    const ch = supabase.channel(`presence:voice:server:${serverId}`, {
+      config: { presence: { key: me.id } },
+    });
+    ch.subscribe((status) => {
+      if (status === "SUBSCRIBED") void ch.track({ channelId, name: me.name, avatar: me.avatar });
+    });
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, [conn, serverId, channelId, me]);
 
   async function join() {
     setJoining(true);

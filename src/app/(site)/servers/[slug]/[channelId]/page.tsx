@@ -88,7 +88,12 @@ export default async function ChannelPage({
             canModerate={canManage}
           />
         ) : role ? (
-          <VoiceChannelPanel channelId={channel.id} channelName={channel.name} />
+          <VoiceChannelPanel
+            channelId={channel.id}
+            channelName={channel.name}
+            serverId={server.id}
+            me={{ id: profile.id, name: profile.display_name, avatar: profile.avatar_url }}
+          />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <p className="text-5xl">🔊</p>

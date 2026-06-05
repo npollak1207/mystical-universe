@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Channel, ServerRole, ServerInvite } from "@/lib/database.types";
 import { createChannel, createInvite, deleteInvite, leaveServer } from "@/lib/actions/servers";
+import { VoicePresenceChannels } from "@/components/servers/voice-presence-channels";
 
 const inp =
   "w-full rounded-lg border border-line bg-panel2 px-2.5 py-1.5 text-sm text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
@@ -79,7 +80,7 @@ export function ChannelSidebar({
 
       <div className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
         <ChannelGroup label="Text channels" prefix="#" channels={text} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
-        <ChannelGroup label="Voice channels" prefix="🔊" channels={voice} slug={server.slug} activeChannelId={activeChannelId} unread={unread} />
+        <VoicePresenceChannels serverId={server.id} slug={server.slug} channels={voice} activeChannelId={activeChannelId} />
 
         {canManage && (
           <details className="px-2">
