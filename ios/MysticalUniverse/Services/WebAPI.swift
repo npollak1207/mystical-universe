@@ -91,6 +91,67 @@ enum WebAPI {
     static func unregisterPush(token: String) async {
         _ = try? await request("api/m/push/register?token=\(token)", method: "DELETE")
     }
+
+    // MARK: Collections (write through the server so the membership sync runs)
+
+    struct SavedCollection: Decodable { let id: String; let slug: String }
+
+    @discardableResult
+    static func saveCollection(
+        id: UUID?, name: String, description: String?, coverImageURL: String?,
+        sortMode: String, maxItems: Int?, rules: CollectionRules?
+    ) async throws -> SavedCollection {
+        struct Body: Encodable {
+            let id: String?; let name: String; let description: String?
+            let coverImageUrl: String?; let sortMode: String; let maxItems: Int?
+            let rules: CollectionRules?
+        }
+        let data = try await request("api/m/collections", method: "POST", body: Body(
+            id: id?.uuidString, name: name, description: description, coverImageUrl: coverImageURL,
+            sortMode: sortMode, maxItems: maxItems, rules: rules))
+        return try JSONDecoder().decode(SavedCollection.self, from: data)
+    }
+
+    static func deleteCollection(id: UUID) async throws {
+        _ = try await request("api/m/collections?id=\(id.uuidString)", method: "DELETE")
+    }
+
+    static func setCollectionOverride(collectionId: UUID, articleId: UUID, mode: String) async throws {
+        struct Body: Encodable { let collectionId: String; let articleId: String; let mode: String }
+        _ = try await request("api/m/collections/override", method: "POST",
+            body: Body(collectionId: collectionId.uuidString, articleId: articleId.uuidString, mode: mode))
+    }
+
+    static func pinCollectionBySlug(collectionId: UUID, slug: String) async throws {
+        struct Body: Encodable { let collectionId: String; let slug: String }
+        _ = try await request("api/m/collections/override", method: "POST",
+            body: Body(collectionId: collectionId.uuidString, slug: slug))
+    }
+
+    struct RulePreview: Decodable {
+        let count: Int
+        let sample: [Sample]
+        struct Sample: Decodable, Hashable { let title: String; let slug: String }
+    }
+
+    static func previewCollectionRules(_ rules: CollectionRules) async throws -> RulePreview {
+        let data = try await request("api/m/collections/preview", method: "POST", body: rules)
+        return try JSONDecoder().decode(RulePreview.self, from: data)
+    }
+
+    static func suggestCollectionRules(
+        name: String, description: String,
+        categories: [NamedID], tags: [NamedID], titles: [NamedID], authors: [NamedID]
+    ) async throws -> CollectionRules {
+        struct Body: Encodable {
+            let name: String; let description: String
+            let categories: [NamedID]; let tags: [NamedID]; let titles: [NamedID]; let authors: [NamedID]
+        }
+        struct Resp: Decodable { let rules: CollectionRules }
+        let data = try await request("api/m/collections/ai-rules", method: "POST",
+            body: Body(name: name, description: description, categories: categories, tags: tags, titles: titles, authors: authors))
+        return try JSONDecoder().decode(Resp.self, from: data).rules
+    }
 }
 
 /// TMDB search result (mirrors the web `TmdbResult`).

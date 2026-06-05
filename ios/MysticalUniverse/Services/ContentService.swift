@@ -111,8 +111,9 @@ enum ContentService {
         struct Row: Decodable { let article: Article? }
         let rows: [Row] = try await Supa.client
             .from("article_collections")
-            .select("article:articles(\(ARTICLE_SELECT))")
+            .select("position, article:articles(\(ARTICLE_SELECT))")
             .eq("collection_id", value: collectionId.uuidString)
+            .order("position", ascending: true)
             .limit(limit)
             .execute()
             .value
@@ -152,6 +153,20 @@ enum ContentService {
             .order("sort_order", ascending: true)
             .execute()
             .value
+    }
+
+    /// Staff (author/admin) profiles as {id, name} for the rule builder's
+    /// "Author is" condition.
+    static func staffAuthors() async throws -> [NamedID] {
+        struct Row: Decodable { let id: UUID; let display_name: String }
+        let rows: [Row] = try await Supa.client
+            .from("profiles")
+            .select("id, display_name")
+            .in("role", values: ["author", "admin"])
+            .order("display_name", ascending: true)
+            .execute()
+            .value
+        return rows.map { NamedID(id: $0.id.uuidString, name: $0.display_name) }
     }
 
     static func titles(limit: Int = 40) async throws -> [Title] {

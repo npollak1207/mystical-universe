@@ -32,24 +32,13 @@ enum EntityService {
     }
 
     // MARK: Collections
-
-    @discardableResult
-    static func createCollection(name: String, description: String?, coverImageURL: String?) async throws -> Collection {
-        struct Row: Encodable { let slug: String; let name: String; let description: String?; let cover_image_url: String? }
-        return try await Supa.client.from("collections")
-            .insert(Row(slug: Slug.make(name), name: name, description: description, cover_image_url: coverImageURL))
-            .select().single().execute().value
-    }
-
-    static func updateCollection(id: UUID, name: String, description: String?, coverImageURL: String?) async throws {
-        struct Patch: Encodable { let name: String; let description: String?; let cover_image_url: String? }
-        _ = try await Supa.client.from("collections")
-            .update(Patch(name: name, description: description, cover_image_url: coverImageURL))
-            .eq("id", value: id.uuidString).execute()
-    }
+    //
+    // Writes go through the web app's /api/m/collections endpoints (not direct
+    // PostgREST) so the smart-membership sync runs server-side, matching the web
+    // studio. Reads stay on the SDK (ContentService).
 
     static func deleteCollection(id: UUID) async throws {
-        _ = try await Supa.client.from("collections").delete().eq("id", value: id.uuidString).execute()
+        try await WebAPI.deleteCollection(id: id)
     }
 
     static func addArticleToCollection(articleId: UUID, collectionId: UUID) async throws {

@@ -608,8 +608,9 @@ export async function getArticlesByCollection(
 
   const { data } = await supabase
     .from("article_collections")
-    .select(`article:articles(${ARTICLE_SELECT})`)
+    .select(`position, article:articles(${ARTICLE_SELECT})`)
     .eq("collection_id", collection.id)
+    .order("position", { ascending: true })
     .limit(limit);
 
   return (data ?? [])

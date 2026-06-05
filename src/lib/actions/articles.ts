@@ -9,6 +9,7 @@ import { TAGS } from "@/lib/queries";
 import { slugify, readingMinutes, excerpt } from "@/lib/utils";
 import { uniqueSlug, importChannelVideos } from "@/lib/articles-core";
 import { parseTheme } from "@/lib/article-theme";
+import { syncArticleMembership } from "@/lib/collection-sort";
 
 function themeFromForm(raw: string | undefined): Record<string, unknown> {
   if (!raw) return {};
@@ -143,7 +144,6 @@ export async function saveArticle(
   const p = parsed.data;
   const isReview = p.kind === "review";
   const isPublished = p.status === "published";
-  const collectionIds = (formData.getAll("collectionIds") as string[]).filter(Boolean);
   const supabase = await createSupabaseServerClient();
 
   // Autosave may have already created a draft for a "new" article — its id
@@ -239,14 +239,11 @@ export async function saveArticle(
   // breaking the core save. Once the column exists, it persists.
   await supabase.from("articles").update({ theme: themeFromForm(p.theme) }).eq("id", id);
 
-  // Sync collection membership (replace the set).
-  await supabase.from("article_collections").delete().eq("article_id", id);
-  if (collectionIds.length) {
-    await supabase
-      .from("article_collections")
-      .insert(collectionIds.map((cid) => ({ article_id: id, collection_id: cid })));
-  }
+  // Collections are smart/automatic: recompute which ones this article now
+  // belongs to from their rules (no manual assignment).
+  const { affectedSlugs } = await syncArticleMembership(id);
   updateTag(TAGS.collections);
+  for (const s of affectedSlugs) updateTag(TAGS.collection(s));
 
   // Replace tag set + snapshot this save into the revision history
   // (revision insert is staff-only via RLS; harmless no-op for readers).
@@ -370,6 +367,8 @@ export async function deleteOwnArticle(formData: FormData) {
     .select("slug")
     .single();
   if (data?.slug) revalidateArticle(data.slug, undefined, profile.username);
+  await syncArticleMembership(id);
+  updateTag(TAGS.collections);
   redirect(`/author/${profile.username}`);
 }
 
@@ -387,6 +386,8 @@ export async function deleteArticle(formData: FormData) {
     .single();
 
   if (data?.slug) revalidateArticle(data.slug, undefined, profile.username);
+  await syncArticleMembership(id);
+  updateTag(TAGS.collections);
   redirect("/studio");
 }
 
@@ -404,6 +405,8 @@ export async function restoreArticle(formData: FormData) {
     .single();
 
   if (data?.slug) revalidateArticle(data.slug, undefined, profile.username);
+  await syncArticleMembership(id);
+  updateTag(TAGS.collections);
   redirect("/studio?status=trash");
 }
 
@@ -453,7 +456,11 @@ export async function bulkArticleAction(formData: FormData) {
       .in("id", ids);
   }
 
+  // Membership/visibility changed for these articles — resort collections.
+  const { affectedSlugs } = await syncArticleMembership(ids[0]);
   updateTag(TAGS.articles);
+  updateTag(TAGS.collections);
+  for (const s of affectedSlugs) updateTag(TAGS.collection(s));
   updateTag(TAGS.authorArticles(profile.username));
   redirect(returnTo);
 }

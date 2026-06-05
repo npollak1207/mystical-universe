@@ -18,7 +18,7 @@ const TEMPLATES: Record<"review" | "list", string> = {
   review: "## The setup\n\nWhat it's about, no spoilers.\n\n## What works\n\n\n\n## What doesn't\n\n\n\n## The verdict\n\nWho should watch it.",
   list: "Intro to your ranking.\n\n## 1. First pick\n\nWhy it's here.\n\n## 2. Second pick\n\n\n\n## 3. Third pick\n",
 };
-import type { Article, Category, Collection, TitleEntity, ArticleKind } from "@/lib/database.types";
+import type { Article, Category, TitleEntity, ArticleKind } from "@/lib/database.types";
 
 const input =
   "w-full rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
@@ -69,8 +69,6 @@ export function ArticleEditor({
   article,
   categories,
   titles = [],
-  collections = [],
-  assignedCollectionIds = [],
   tags = [],
   allTags = [],
   staff = [],
@@ -82,14 +80,13 @@ export function ArticleEditor({
   article: Article | null;
   categories: Category[];
   titles?: TitleEntity[];
-  collections?: Collection[];
-  assignedCollectionIds?: string[];
   tags?: string[];
   allTags?: string[];
   staff?: StaffOption[];
   isAdmin?: boolean;
-  // `pro` shows the staff power-tools (scheduling, SEO, featured, author,
-  // collections); regular users get the clean writing-only editor.
+  // `pro` shows the staff power-tools (scheduling, SEO, featured, author);
+  // regular users get the clean writing-only editor. Collections are assigned
+  // automatically by smart rules, so there's no picker here any more.
   pro?: boolean;
   returnTo?: string;
   template?: "review" | "list";
@@ -283,7 +280,7 @@ export function ArticleEditor({
 
   function onBodyKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
-      const k = e.key.toLowerCase();
+      const k = e.key?.toLowerCase();
       if (k === "b") {
         e.preventDefault();
         wrap("**", "**", "bold");
@@ -775,19 +772,6 @@ export function ArticleEditor({
                 <input type="checkbox" name="featured" defaultChecked={article?.featured ?? false} className="h-4 w-4 accent-grape" />
                 Feature on the homepage
               </label>
-              {collections.length > 0 && (
-                <div>
-                  <span className={label}>Collections</span>
-                  <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-panel2 p-3">
-                    {collections.map((c) => (
-                      <label key={c.id} className="flex items-center gap-2 text-sm text-[#cdcdd4]">
-                        <input type="checkbox" name="collectionIds" value={c.id} defaultChecked={assignedCollectionIds.includes(c.id)} className="h-4 w-4 accent-grape" />
-                        {c.name}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
               <div>
                 <label className={label} htmlFor="scheduledAt">Schedule publish</label>
                 <input id="scheduledAt" name="scheduledAt" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={input} />

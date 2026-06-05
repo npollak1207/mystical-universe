@@ -28,12 +28,73 @@ struct Collection: Codable, Identifiable, Hashable {
     var description: String?
     var coverImageURL: String?
     var sortOrder: Int?
+    var sortMode: String?
+    var maxItems: Int?
+    var rules: CollectionRules?
 
     enum CodingKeys: String, CodingKey {
-        case id, slug, name, description
+        case id, slug, name, description, rules
         case coverImageURL = "cover_image_url"
         case sortOrder = "sort_order"
+        case sortMode = "sort_mode"
+        case maxItems = "max_items"
     }
+}
+
+// MARK: - Smart-collection rules (mirrors web lib/collection-rules.ts)
+
+/// A polymorphic rule value: a list of ids, free text, a number, or a flag.
+/// Encodes/decodes to the same JSON the web app stores in `collections.rules`.
+enum RuleValue: Codable, Hashable {
+    case ids([String])
+    case text(String)
+    case number(Double)
+    case flag(Bool)
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let v = try? c.decode([String].self) { self = .ids(v); return }
+        if let v = try? c.decode(Bool.self) { self = .flag(v); return }
+        if let v = try? c.decode(Double.self) { self = .number(v); return }
+        if let v = try? c.decode(String.self) { self = .text(v); return }
+        self = .text("")
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .ids(let v): try c.encode(v)
+        case .text(let v): try c.encode(v)
+        case .number(let v): try c.encode(v)
+        case .flag(let v): try c.encode(v)
+        }
+    }
+
+    var ids: [String] { if case .ids(let v) = self { return v } else { return [] } }
+    var text: String { if case .text(let v) = self { return v } else { return "" } }
+    var number: Double { if case .number(let v) = self { return v } else { return 0 } }
+    var flag: Bool { if case .flag(let v) = self { return v } else { return false } }
+}
+
+struct RuleCondition: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    var field: String
+    var value: RuleValue
+    var negate: Bool?
+    var op: String?
+
+    enum CodingKeys: String, CodingKey { case field, value, negate, op }
+}
+
+struct CollectionRules: Codable, Hashable {
+    var match: String  // "all" | "any"
+    var conditions: [RuleCondition]
+}
+
+/// Lightweight {id, name} option used by the rule builder + AI request bodies.
+struct NamedID: Identifiable, Codable, Hashable {
+    let id: String
+    let name: String
 }
 
 /// A movie / show / other entity that articles, posts, lists and parties

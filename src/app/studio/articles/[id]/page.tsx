@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCategories, getTitles, getCollections, getAllTags, getStaffProfiles } from "@/lib/queries";
+import { getCategories, getTitles, getAllTags, getStaffProfiles } from "@/lib/queries";
 import { requireRole } from "@/lib/dal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ArticleEditor } from "@/components/article-editor";
@@ -16,10 +16,9 @@ export default async function EditArticlePage({
 
   const supabase = await createSupabaseServerClient();
   // RLS lets owners/admins read their own drafts.
-  const [{ data }, { data: assigned }, { data: assignedTags }, { data: revs }, categories, titles, collections, allTags, staff] =
+  const [{ data }, { data: assignedTags }, { data: revs }, categories, titles, allTags, staff] =
     await Promise.all([
       supabase.from("articles").select("*").eq("id", id).single(),
-      supabase.from("article_collections").select("collection_id").eq("article_id", id),
       supabase.from("article_tags").select("tag:tags(name)").eq("article_id", id),
       supabase
         .from("article_revisions")
@@ -29,16 +28,12 @@ export default async function EditArticlePage({
         .limit(20),
       getCategories(),
       getTitles(),
-      getCollections(),
       getAllTags(),
       getStaffProfiles(),
     ]);
 
   if (!data) notFound();
   const article = data as Article;
-  const assignedCollectionIds = (assigned ?? []).map(
-    (r) => (r as { collection_id: string }).collection_id,
-  );
   const tagNames = (assignedTags ?? [])
     .map((r) => {
       const t = (r as unknown as { tag: { name: string } | { name: string }[] | null }).tag;
@@ -67,8 +62,6 @@ export default async function EditArticlePage({
         article={article}
         categories={categories}
         titles={titles}
-        collections={collections}
-        assignedCollectionIds={assignedCollectionIds}
         tags={tagNames}
         allTags={allTags.map((t) => t.name)}
         staff={staff}

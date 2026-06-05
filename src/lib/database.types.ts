@@ -116,6 +116,57 @@ export interface TitleEntity {
   tmdb_synced_at: string | null;
 }
 
+// ----- Smart-collection rules ---------------------------------------------
+// Membership is derived from these rules (see lib/collection-rules.ts for the
+// evaluator) and materialized into article_collections by the sort job.
+
+export type CollectionConditionField =
+  | "category"
+  | "tag"
+  | "title"
+  | "kind"
+  | "author"
+  | "source"
+  | "featured"
+  | "has_hero"
+  | "keyword"
+  | "min_score"
+  | "min_views"
+  | "published_after"
+  | "published_before"
+  | "published_within_days";
+
+export interface CollectionCondition {
+  field: CollectionConditionField;
+  // Value semantics depend on `field`:
+  //   category / tag / title / author : string[] of ids — match ANY (tag honors `op`)
+  //   kind                            : ArticleKind[]
+  //   source                          : ArticleSource[]  ("manual" | "youtube")
+  //   featured / has_hero             : boolean
+  //   keyword                         : string (comma-separated terms; honors `op`)
+  //   min_score                       : number (review_score >= value)
+  //   min_views                       : number (view_count >= value)
+  //   published_after/before          : ISO date string (yyyy-mm-dd)
+  //   published_within_days           : number (published in the last N days)
+  value: string[] | string | number | boolean;
+  // Invert the condition ("does NOT match").
+  negate?: boolean;
+  // For `tag` and `keyword`: require ALL values vs ANY (default "any").
+  op?: "any" | "all";
+}
+
+export interface CollectionRules {
+  match: "all" | "any";
+  conditions: CollectionCondition[];
+}
+
+export type CollectionSortMode =
+  | "newest"
+  | "oldest"
+  | "top_score"
+  | "most_viewed"
+  | "title_az";
+
 export interface Collection {
   id: string;
   slug: string;
@@ -123,6 +174,16 @@ export interface Collection {
   description: string | null;
   cover_image_url: string | null;
   sort_order: number;
+  rules: CollectionRules | null;
+  sort_mode: CollectionSortMode;
+  max_items: number | null;
+  created_at: string;
+}
+
+export interface CollectionOverride {
+  collection_id: string;
+  article_id: string;
+  mode: "include" | "exclude";
   created_at: string;
 }
 

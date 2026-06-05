@@ -1,13 +1,12 @@
-import { getCategories, getTitles, getCollections, getAllTags, getStaffProfiles } from "@/lib/queries";
+import { getCategories, getTitles, getAllTags, getStaffProfiles } from "@/lib/queries";
 import { requireRole } from "@/lib/dal";
 import { ArticleEditor } from "@/components/article-editor";
 
 export default async function NewArticlePage() {
   const profile = await requireRole("author");
-  const [categories, titles, collections, tags, staff] = await Promise.all([
+  const [categories, titles, tags, staff] = await Promise.all([
     getCategories(),
     getTitles(),
-    getCollections(),
     getAllTags(),
     getStaffProfiles(),
   ]);
@@ -19,7 +18,6 @@ export default async function NewArticlePage() {
         article={null}
         categories={categories}
         titles={titles}
-        collections={collections}
         allTags={tags.map((t) => t.name)}
         staff={staff}
         isAdmin={profile.role === "admin"}

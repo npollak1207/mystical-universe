@@ -89,7 +89,8 @@ export function SearchBar({
   useEffect(() => {
     if (!enableShortcut) return;
     function onKey(e: KeyboardEvent) {
-      const k = e.key.toLowerCase();
+      const k = e.key?.toLowerCase();
+      if (!k) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       const typing = tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable;
       if ((k === "k" && (e.metaKey || e.ctrlKey)) || (k === "/" && !typing)) {
