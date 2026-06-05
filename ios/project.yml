@@ -67,6 +67,7 @@ targets:
           - remote-notification
           - audio
         NSMicrophoneUsageDescription: Talk in voice channels.
+        NSCameraUsageDescription: Show your camera in voice channels.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
           NSAllowsLocalNetworking: true

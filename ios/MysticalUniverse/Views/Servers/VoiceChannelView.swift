@@ -9,6 +9,7 @@ struct VoiceChannelView: View {
     @StateObject private var room = Room()
     @State private var phase: Phase = .idle
     @State private var micOn = true
+    @State private var cameraOn = false
 
     enum Phase: Equatable { case idle, connecting, connected, failed(String) }
 
@@ -47,6 +48,19 @@ struct VoiceChannelView: View {
     private var connected: some View {
         VStack(spacing: 0) {
             ScrollView {
+                // Camera video tiles (anyone publishing a camera track).
+                let cams = videoParticipants
+                if !cams.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                        ForEach(cams, id: \.0) { _, track in
+                            SwiftUIVideoView(track)
+                                .aspectRatio(16.0 / 9.0, contentMode: .fill)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.top, 12)
+                }
+
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 12) {
                     ForEach(Array(room.allParticipants.keys), id: \.self) { id in
                         if let p = room.allParticipants[id] { tile(name: p.name ?? "Member", speaking: p.isSpeaking) }
@@ -60,11 +74,24 @@ struct VoiceChannelView: View {
                 Button { Task { await toggleMic() } } label: {
                     Label(micOn ? "Mute" : "Unmute", systemImage: micOn ? "mic.fill" : "mic.slash.fill")
                 }.buttonStyle(.bordered).tint(micOn ? Theme.accent : Theme.muted)
+                Button { Task { await toggleCamera() } } label: {
+                    Label(cameraOn ? "Stop video" : "Video", systemImage: cameraOn ? "video.fill" : "video.slash.fill")
+                }.buttonStyle(.bordered).tint(cameraOn ? Theme.accent : Theme.muted)
                 Button { Task { await leave() } } label: { Label("Leave", systemImage: "phone.down.fill") }
                     .buttonStyle(.borderedProminent).tint(.red)
             }
             .padding(.vertical, 14)
         }
+    }
+
+    /// Local + remote participants currently publishing a camera track.
+    private var videoParticipants: [(String, VideoTrack)] {
+        var out: [(String, VideoTrack)] = []
+        if let t = room.localParticipant.firstCameraVideoTrack { out.append(("me", t)) }
+        for (id, p) in room.allParticipants {
+            if let t = p.firstCameraVideoTrack { out.append((String(describing: id), t)) }
+        }
+        return out
     }
 
     private func tile(name: String, speaking: Bool) -> some View {
@@ -95,6 +122,13 @@ struct VoiceChannelView: View {
     private func toggleMic() async {
         micOn.toggle()
         try? await room.localParticipant.setMicrophone(enabled: micOn)
+    }
+
+    private func toggleCamera() async {
+        do {
+            try await room.localParticipant.setCamera(enabled: !cameraOn)
+            cameraOn.toggle()
+        } catch { /* keep state on failure */ }
     }
 
     private func leave() async {
