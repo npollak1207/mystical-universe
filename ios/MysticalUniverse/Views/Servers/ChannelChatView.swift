@@ -185,3 +185,120 @@ struct ChannelChatView: View {
         await loadMessages()
     }
 }
+
+// MARK: - Channel / member / invite management sheets
+
+struct CreateChannelSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let serverId: UUID
+    let onDone: () async -> Void
+    @State private var name = ""
+    @State private var kind: ChannelKind = .text
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("channel-name", text: $name).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .listRowBackground(Theme.panel)
+                Picker("Type", selection: $kind) {
+                    Text("Text").tag(ChannelKind.text); Text("Voice").tag(ChannelKind.voice)
+                }.listRowBackground(Theme.panel)
+            }
+            .scrollContentBackground(.hidden).appBackground()
+            .navigationTitle("New channel").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") { Task { await create() } }.disabled(name.isEmpty)
+                }
+            }
+        }
+    }
+    private func create() async {
+        try? await ServerService.createChannel(serverId: serverId, name: name, kind: kind)
+        await onDone(); dismiss()
+    }
+}
+
+struct MembersSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let server: Server
+    let myRole: ServerRole?
+    @State private var members: [ServerMemberRow] = []
+    private var canManage: Bool { myRole == .owner || myRole == .admin }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(members) { m in
+                    HStack(spacing: 10) {
+                        RemoteImage(urlString: m.profile?.avatarURL).frame(width: 30, height: 30).clipShape(Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(m.profile?.displayName ?? "Unknown").foregroundStyle(Theme.snow)
+                            Text(m.role.rawValue).font(Theme.body(11)).foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        if canManage, m.role != .owner, let pid = m.profile?.id {
+                            Menu {
+                                Button(m.role == .admin ? "Demote to member" : "Make admin") {
+                                    Task {
+                                        try? await ServerService.setRole(serverId: server.id, userId: pid,
+                                                                         role: m.role == .admin ? .member : .admin)
+                                        await load()
+                                    }
+                                }
+                                Button("Kick", role: .destructive) {
+                                    Task { try? await ServerService.kick(serverId: server.id, userId: pid); await load() }
+                                }
+                            } label: { Image(systemName: "ellipsis") }
+                        }
+                    }.listRowBackground(Theme.panel)
+                }
+            }
+            .scrollContentBackground(.hidden).appBackground()
+            .navigationTitle("Members").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { await load() }
+        }
+    }
+    private func load() async { members = (try? await ServerService.members(serverId: server.id)) ?? [] }
+}
+
+struct InvitesSheet: View {
+    @Environment(AuthStore.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+    let server: Server
+    @State private var invites: [ServerInvite] = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button("Create invite") { Task { await create() } }.listRowBackground(Theme.panel)
+                }
+                Section("Active invites") {
+                    if invites.isEmpty { Text("None yet.").foregroundStyle(Theme.muted).listRowBackground(Theme.panel) }
+                    ForEach(invites) { inv in
+                        HStack {
+                            Text(inv.code).font(Theme.body(14)).foregroundStyle(Theme.accentBright)
+                            Spacer()
+                            Button {
+                                Task { try? await ServerService.deleteInvite(code: inv.code); await load() }
+                            } label: { Image(systemName: "trash").foregroundStyle(Theme.muted) }
+                        }.listRowBackground(Theme.panel)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden).appBackground()
+            .navigationTitle("Invites").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { await load() }
+        }
+    }
+    private func load() async { invites = (try? await ServerService.invites(serverId: server.id)) ?? [] }
+    private func create() async {
+        guard let uid = auth.userId else { return }
+        try? await ServerService.createInvite(serverId: server.id, createdBy: uid, expiresDays: nil, maxUses: nil)
+        await load()
+    }
+}
