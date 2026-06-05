@@ -93,7 +93,7 @@ export default async function ChannelPage({
         )}
       </main>
 
-      <MemberList serverId={server.id} slug={server.slug} members={members} role={role} />
+      <MemberList serverId={server.id} slug={server.slug} members={members} role={role} meId={profile.id} />
     </div>
   );
 }

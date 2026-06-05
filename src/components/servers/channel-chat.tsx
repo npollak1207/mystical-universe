@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { uploadImageToMedia } from "@/lib/upload";
 import {
@@ -46,8 +47,11 @@ export function ChannelChat({
   const [editDraft, setEditDraft] = useState("");
   const [uploading, setUploading] = useState(false);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [typing, setTyping] = useState<Record<string, { name: string; at: number }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const lastTypingSent = useRef(0);
 
   // Cache of sender profiles so realtime inserts (which carry no joined sender)
   // can still render an avatar + name.
@@ -100,12 +104,40 @@ export function ChannelChat({
         const r = payload.old as RawReaction;
         setReactions((prev) => prev.filter((x) => rkey(x) !== rkey(r)));
       })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const p = payload as { userId: string; name: string };
+        if (p.userId === me.id) return;
+        setTyping((prev) => ({ ...prev, [p.userId]: { name: p.name, at: Date.now() } }));
+      })
       .subscribe();
+    channelRef.current = channel;
     return () => {
+      channelRef.current = null;
       void supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId]);
+
+  // Expire typing indicators after ~4s of silence.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setTyping((prev) => {
+        const now = Date.now();
+        const next = Object.fromEntries(Object.entries(prev).filter(([, v]) => now - v.at < 4000));
+        return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+      });
+    }, 1500);
+    return () => clearInterval(t);
+  }, []);
+
+  function onType(value: string) {
+    setText(value);
+    const now = Date.now();
+    if (now - lastTypingSent.current > 1500) {
+      lastTypingSent.current = now;
+      channelRef.current?.send({ type: "broadcast", event: "typing", payload: { userId: me.id, name: me.display_name } });
+    }
+  }
 
   function reactionsFor(messageId: string) {
     const map = new Map<string, { count: number; mine: boolean }>();
@@ -288,6 +320,13 @@ export function ChannelChat({
         <div ref={bottomRef} />
       </div>
 
+      {Object.keys(typing).length > 0 && (
+        <div className="px-4 pb-1 text-xs italic text-muted">
+          {Object.values(typing).map((t) => t.name).join(", ")}{" "}
+          {Object.keys(typing).length === 1 ? "is" : "are"} typing…
+        </div>
+      )}
+
       {canSend ? (
         <div className="border-t border-line px-4 py-3">
           {replyTo && (
@@ -309,7 +348,7 @@ export function ChannelChat({
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
             <input
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => onType(e.target.value)}
               placeholder={`Message #${channelName}`}
               className="flex-1 rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none"
             />

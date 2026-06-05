@@ -6,7 +6,10 @@ import {
   RoomAudioRenderer,
   useParticipants,
   useLocalParticipant,
+  useTracks,
+  VideoTrack,
 } from "@livekit/components-react";
+import { Track } from "livekit-client";
 import "@livekit/components-styles";
 
 type Conn = { token: string; url: string };
@@ -70,11 +73,27 @@ export function VoiceChannelPanel({
 
 function VoiceStage({ onLeave }: { onLeave: () => void }) {
   const participants = useParticipants();
-  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
+    useLocalParticipant();
+  const videoTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
+    onlySubscribed: false,
+  }).filter((t) => t.publication?.track);
+
+  const ctrl = "rounded-full px-5 py-2.5 text-sm font-medium";
 
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 overflow-y-auto p-6">
+        {videoTracks.length > 0 && (
+          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {videoTracks.map((t) => (
+              <div key={t.publication!.trackSid} className="overflow-hidden rounded-xl border border-line bg-black">
+                <VideoTrack trackRef={t} className="aspect-video w-full object-cover" />
+              </div>
+            ))}
+          </div>
+        )}
+
         <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted">
           In voice — {participants.length}
         </p>
@@ -100,16 +119,26 @@ function VoiceStage({ onLeave }: { onLeave: () => void }) {
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-3 border-t border-line py-4">
+      <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line py-4">
         <button
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-          className={`rounded-full px-5 py-2.5 text-sm font-medium ${
-            isMicrophoneEnabled ? "bg-panel2 text-snow hover:bg-panel" : "bg-accent text-ink"
-          }`}
+          className={`${ctrl} ${isMicrophoneEnabled ? "bg-panel2 text-snow hover:bg-panel" : "bg-accent text-ink"}`}
         >
           {isMicrophoneEnabled ? "Mute" : "Unmute"}
         </button>
-        <button onClick={onLeave} className="rounded-full bg-rose-500/90 px-5 py-2.5 text-sm font-medium text-white hover:bg-rose-500">
+        <button
+          onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
+          className={`${ctrl} ${isCameraEnabled ? "bg-accent text-ink" : "bg-panel2 text-snow hover:bg-panel"}`}
+        >
+          {isCameraEnabled ? "Stop video" : "Start video"}
+        </button>
+        <button
+          onClick={() => localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
+          className={`${ctrl} ${isScreenShareEnabled ? "bg-accent text-ink" : "bg-panel2 text-snow hover:bg-panel"}`}
+        >
+          {isScreenShareEnabled ? "Stop share" : "Share screen"}
+        </button>
+        <button onClick={onLeave} className={`${ctrl} bg-rose-500/90 text-white hover:bg-rose-500`}>
           Leave
         </button>
       </div>
