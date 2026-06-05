@@ -7,7 +7,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { MobileNavData } from "@/components/mobile-nav-data";
 import { SearchBar } from "@/components/search-bar";
-import { Mail, Pen } from "@/components/icons";
+import { Mail, Pen, Users } from "@/components/icons";
 
 // Social-first primary nav: discover, browse, watch, join.
 const NAV = [
@@ -90,6 +90,13 @@ async function AuthMenu() {
       >
         <Pen className="h-4 w-4" />
         <span className="hidden sm:inline">Write</span>
+      </Link>
+      <Link
+        href="/servers"
+        aria-label="Servers"
+        className="hidden h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition hover:border-accent hover:text-snow sm:inline-flex"
+      >
+        <Users />
       </Link>
       <Link
         href="/messages"
