@@ -172,6 +172,16 @@ enum WebAPI {
         let data = try await request("api/m/servers/accept-invite", method: "POST", body: Body(code: code))
         return try JSONDecoder().decode(Resp.self, from: data).slug
     }
+
+    // MARK: Voice (LiveKit token)
+
+    struct VoiceToken: Decodable { let token: String; let url: String }
+
+    static func voiceToken(channelId: UUID) async throws -> VoiceToken {
+        struct Body: Encodable { let channelId: String }
+        let data = try await request("api/m/livekit/token", method: "POST", body: Body(channelId: channelId.uuidString))
+        return try JSONDecoder().decode(VoiceToken.self, from: data)
+    }
 }
 
 /// TMDB search result (mirrors the web `TmdbResult`).

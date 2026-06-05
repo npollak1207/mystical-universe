@@ -9,6 +9,9 @@ packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift
     from: "2.0.0"
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift
+    from: "2.0.0"
 
 targets:
   MysticalUniverse:
@@ -62,9 +65,13 @@ targets:
         API_BASE_URL: $(API_BASE_URL)
         UIBackgroundModes:
           - remote-notification
+          - audio
+        NSMicrophoneUsageDescription: Talk in voice channels.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
           NSAllowsLocalNetworking: true
     dependencies:
       - package: Supabase
         product: Supabase
+      - package: LiveKit
+        product: LiveKit

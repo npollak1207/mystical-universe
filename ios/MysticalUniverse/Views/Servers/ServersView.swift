@@ -177,17 +177,3 @@ struct ServerDetailView: View {
     }
 }
 
-struct VoiceChannelView: View {
-    let channel: Channel
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 44)).foregroundStyle(Theme.accent)
-            Text(channel.name).font(Theme.body(18, .semibold)).foregroundStyle(Theme.snow)
-            Text("Voice channels are coming next — real-time audio via LiveKit, with speaking indicators and screen share.")
-                .multilineTextAlignment(.center).font(Theme.body(13)).foregroundStyle(Theme.muted).padding(.horizontal, 32)
-            Button("Join voice (soon)") {}.disabled(true).buttonStyle(.borderedProminent).tint(Theme.accent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).appBackground()
-        .navigationTitle(channel.name).navigationBarTitleDisplayMode(.inline)
-    }
-}
