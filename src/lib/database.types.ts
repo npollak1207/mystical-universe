@@ -187,6 +187,67 @@ export interface CollectionOverride {
   created_at: string;
 }
 
+// ----- Servers / channels (Discord-like communities) ----------------------
+
+export type ServerRole = "owner" | "admin" | "member";
+export type ChannelKind = "text" | "voice";
+
+export interface Server {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  icon_url: string | null;
+  owner_id: string;
+  is_public: boolean;
+  created_at: string;
+}
+
+export interface ServerMember {
+  server_id: string;
+  user_id: string;
+  role: ServerRole;
+  joined_at: string;
+}
+
+export interface ChannelCategory {
+  id: string;
+  server_id: string;
+  name: string;
+  position: number;
+}
+
+export interface Channel {
+  id: string;
+  server_id: string;
+  category_id: string | null;
+  name: string;
+  kind: ChannelKind;
+  topic: string | null;
+  position: number;
+  created_at: string;
+}
+
+export interface ChannelMessage {
+  id: string;
+  channel_id: string;
+  sender_id: string;
+  body: string;
+  reply_to_id: string | null;
+  edited_at: string | null;
+  created_at: string;
+}
+
+export interface ServerInvite {
+  code: string;
+  server_id: string;
+  created_by: string;
+  expires_at: string | null;
+  max_uses: number | null;
+  uses: number;
+  created_at: string;
+}
+
 export interface UserList {
   id: string;
   owner_id: string;

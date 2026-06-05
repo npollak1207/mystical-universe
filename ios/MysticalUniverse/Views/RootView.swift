@@ -49,6 +49,8 @@ struct MainTabView: View {
                 .badge(unread)
             NavigationStack { MessagesView() }
                 .tabItem { Label("Messages", systemImage: "envelope.fill") }
+            NavigationStack { ServersView() }
+                .tabItem { Label("Servers", systemImage: "person.3.fill") }
         }
         .tint(Theme.accent)
         .task {

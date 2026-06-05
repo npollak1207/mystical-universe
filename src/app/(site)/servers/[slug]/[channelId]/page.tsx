@@ -1,0 +1,88 @@
+import { notFound, redirect } from "next/navigation";
+import { requireProfile } from "@/lib/dal";
+import {
+  getMyServers,
+  getServerBySlug,
+  getMyRole,
+  getServerChannels,
+  getChannel,
+  getChannelMessages,
+  getServerMembers,
+  getServerInvites,
+} from "@/lib/servers";
+import { ServerRail } from "@/components/servers/server-rail";
+import { ChannelSidebar } from "@/components/servers/channel-sidebar";
+import { MemberList } from "@/components/servers/member-list";
+import { ChannelChat } from "@/components/servers/channel-chat";
+
+export default async function ChannelPage({
+  params,
+}: {
+  params: Promise<{ slug: string; channelId: string }>;
+}) {
+  const profile = await requireProfile();
+  const { slug, channelId } = await params;
+
+  const server = await getServerBySlug(slug);
+  if (!server) notFound();
+
+  const role = await getMyRole(server.id, profile.id);
+  // Private servers are members-only; public ones are viewable by anyone.
+  if (!role && !server.is_public) redirect("/servers");
+
+  const canManage = role === "owner" || role === "admin";
+  const [mine, channels, channel, members, invites] = await Promise.all([
+    getMyServers(profile.id),
+    getServerChannels(server.id),
+    getChannel(channelId),
+    getServerMembers(server.id),
+    canManage ? getServerInvites(server.id) : Promise.resolve([]),
+  ]);
+  if (!channel || channel.server_id !== server.id) notFound();
+
+  const messages = channel.kind === "text" ? await getChannelMessages(channel.id) : [];
+
+  return (
+    <div className="flex h-[calc(100vh-64px)] overflow-hidden">
+      <ServerRail servers={mine} activeSlug={slug} />
+      <ChannelSidebar
+        server={{ id: server.id, slug: server.slug, name: server.name }}
+        channels={channels}
+        activeChannelId={channel.id}
+        role={role}
+        invites={invites}
+      />
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+          <span className="text-muted">{channel.kind === "voice" ? "🔊" : "#"}</span>
+          <span className="font-semibold text-snow">{channel.name}</span>
+          {channel.topic && <span className="ml-2 truncate text-sm text-muted">— {channel.topic}</span>}
+        </header>
+
+        {channel.kind === "text" ? (
+          <ChannelChat
+            channelId={channel.id}
+            channelName={channel.name}
+            initialMessages={messages}
+            meId={profile.id}
+            canSend={!!role}
+            canModerate={canManage}
+          />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+            <p className="text-5xl">🔊</p>
+            <p className="font-display text-lg font-semibold text-snow">{channel.name}</p>
+            <p className="max-w-sm text-sm text-muted">
+              Voice channels are coming next — they’ll connect through LiveKit for real-time audio,
+              speaking indicators, and screen share.
+            </p>
+            <button disabled className="btn-neon px-5 py-2.5 text-sm opacity-50">Join voice (soon)</button>
+          </div>
+        )}
+      </main>
+
+      <MemberList serverId={server.id} slug={server.slug} members={members} role={role} />
+    </div>
+  );
+}
