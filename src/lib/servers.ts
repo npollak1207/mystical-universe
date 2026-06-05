@@ -109,6 +109,17 @@ export async function getChannelMessages(
   return ((data ?? []) as unknown as ChannelMessageWithSender[]).reverse();
 }
 
+export async function getChannelReactions(channelId: string): Promise<
+  { message_id: string; emoji: string; user_id: string }[]
+> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("channel_message_reactions")
+    .select("message_id, emoji, user_id")
+    .eq("channel_id", channelId);
+  return (data as { message_id: string; emoji: string; user_id: string }[]) ?? [];
+}
+
 export async function getServerMembers(serverId: string): Promise<MemberWithProfile[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase

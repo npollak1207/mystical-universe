@@ -82,7 +82,7 @@ struct VoiceChannelView: View {
         phase = .connecting
         do {
             let t = try await WebAPI.voiceToken(channelId: channel.id)
-            try await room.connect(t.url, t.token)
+            try await room.connect(url: t.url, token: t.token)
             try await room.localParticipant.setMicrophone(enabled: true)
             micOn = true
             phase = .connected

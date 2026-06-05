@@ -127,17 +127,49 @@ export async function sendChannelMessage(formData: FormData) {
   const profile = await requireProfile();
   const channelId = formData.get("channelId") as string;
   const body = ((formData.get("body") as string) || "").trim();
+  const imageUrl = (formData.get("imageUrl") as string) || null;
   const clientId = (formData.get("clientId") as string) || undefined;
   const replyTo = (formData.get("replyTo") as string) || null;
-  if (!channelId || !body || body.length > 4000) return;
+  // A message needs text or an image.
+  if (!channelId || (!body && !imageUrl) || body.length > 4000) return;
   const supabase = await createSupabaseServerClient();
   await supabase.from("channel_messages").insert({
     ...(clientId ? { id: clientId } : {}),
     channel_id: channelId,
     sender_id: profile.id,
     body,
+    image_url: imageUrl,
     reply_to_id: replyTo,
   });
+}
+
+/** Toggle the caller's emoji reaction on a message. */
+export async function toggleReaction(formData: FormData) {
+  const profile = await requireProfile();
+  const messageId = formData.get("messageId") as string;
+  const channelId = formData.get("channelId") as string;
+  const emoji = formData.get("emoji") as string;
+  if (!messageId || !channelId || !emoji) return;
+  const supabase = await createSupabaseServerClient();
+  const { data: existing } = await supabase
+    .from("channel_message_reactions")
+    .select("emoji")
+    .eq("message_id", messageId)
+    .eq("user_id", profile.id)
+    .eq("emoji", emoji)
+    .maybeSingle();
+  if (existing) {
+    await supabase
+      .from("channel_message_reactions")
+      .delete()
+      .eq("message_id", messageId)
+      .eq("user_id", profile.id)
+      .eq("emoji", emoji);
+  } else {
+    await supabase
+      .from("channel_message_reactions")
+      .insert({ message_id: messageId, channel_id: channelId, user_id: profile.id, emoji });
+  }
 }
 
 export async function editChannelMessage(formData: FormData) {

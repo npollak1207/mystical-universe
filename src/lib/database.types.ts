@@ -233,8 +233,17 @@ export interface ChannelMessage {
   channel_id: string;
   sender_id: string;
   body: string;
+  image_url: string | null;
   reply_to_id: string | null;
   edited_at: string | null;
+  created_at: string;
+}
+
+export interface ChannelMessageReaction {
+  message_id: string;
+  channel_id: string;
+  user_id: string;
+  emoji: string;
   created_at: string;
 }
 

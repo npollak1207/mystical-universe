@@ -7,6 +7,7 @@ import {
   getServerChannels,
   getChannel,
   getChannelMessages,
+  getChannelReactions,
   getServerMembers,
   getServerInvites,
 } from "@/lib/servers";
@@ -43,7 +44,10 @@ export default async function ChannelPage({
   ]);
   if (!channel || channel.server_id !== server.id) notFound();
 
-  const messages = channel.kind === "text" ? await getChannelMessages(channel.id) : [];
+  const [messages, reactions] =
+    channel.kind === "text"
+      ? await Promise.all([getChannelMessages(channel.id), getChannelReactions(channel.id)])
+      : [[], []];
 
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden">
@@ -68,7 +72,13 @@ export default async function ChannelPage({
             channelId={channel.id}
             channelName={channel.name}
             initialMessages={messages}
-            meId={profile.id}
+            initialReactions={reactions}
+            me={{
+              id: profile.id,
+              username: profile.username,
+              display_name: profile.display_name,
+              avatar_url: profile.avatar_url,
+            }}
             canSend={!!role}
             canModerate={canManage}
           />
