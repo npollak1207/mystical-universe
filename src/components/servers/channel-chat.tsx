@@ -19,6 +19,21 @@ export type ChatMessage = ChannelMessage & { sender: Sender | null };
 type RawReaction = { message_id: string; emoji: string; user_id: string };
 
 const EMOJIS = ["👍", "❤️", "😂", "🔥", "🎉", "😮"];
+
+function MessageBody({ text }: { text: string }) {
+  const parts = text.split(/(@[a-zA-Z0-9_]{2,30})/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.startsWith("@") ? (
+          <span key={i} className="rounded bg-accent/15 px-1 font-medium text-accent-bright">{p}</span>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  );
+}
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const rkey = (r: RawReaction) => `${r.message_id}|${r.user_id}|${r.emoji}`;
 
@@ -271,7 +286,7 @@ export function ChannelChat({
                   <>
                     {m.body && (
                       <p className="whitespace-pre-wrap break-words text-sm text-[#dcdce4]">
-                        {m.body}
+                        <MessageBody text={m.body} />
                         {m.edited_at && <span className="ml-1 text-[10px] text-muted">(edited)</span>}
                       </p>
                     )}

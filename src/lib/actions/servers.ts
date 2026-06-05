@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/dal";
 import { slugify } from "@/lib/utils";
 import { randomCode, createServerRecord, acceptInviteRecord } from "@/lib/server-admin";
+import { notify } from "@/lib/actions/notifications";
 import type { ServerRole } from "@/lib/database.types";
 
 // ----- Servers -------------------------------------------------------------
@@ -141,6 +142,30 @@ export async function sendChannelMessage(formData: FormData) {
     image_url: imageUrl,
     reply_to_id: replyTo,
   });
+
+  // @mentions → notifications (push fires via the notifications DB webhook).
+  const usernames = [...body.matchAll(/@([a-zA-Z0-9_]{2,30})/g)].map((m) => m[1].toLowerCase());
+  if (usernames.length) {
+    const { data: channel } = await supabase.from("channels").select("server_id").eq("id", channelId).maybeSingle();
+    if (channel) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, username")
+        .in("username", [...new Set(usernames)]);
+      const ids = (profs ?? []).map((p) => p.id as string);
+      if (ids.length) {
+        const { data: members } = await supabase
+          .from("server_members")
+          .select("user_id")
+          .eq("server_id", channel.server_id)
+          .in("user_id", ids);
+        const memberIds = new Set((members ?? []).map((m) => m.user_id as string));
+        for (const p of (profs ?? []) as { id: string }[]) {
+          if (memberIds.has(p.id)) await notify({ recipientId: p.id, actorId: profile.id, kind: "mention" });
+        }
+      }
+    }
+  }
 }
 
 /** Toggle the caller's emoji reaction on a message. */
