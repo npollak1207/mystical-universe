@@ -1,15 +1,18 @@
 import SwiftUI
 import LiveKit
+import Supabase
 
 /// LiveKit-backed voice channel. Fetches a room token from the web API, then
 /// connects and publishes the mic. `Room` is an ObservableObject, so reading
 /// `room.allParticipants` in the body keeps the roster live.
 struct VoiceChannelView: View {
+    @Environment(AuthStore.self) private var auth
     let channel: Channel
     @StateObject private var room = Room()
     @State private var phase: Phase = .idle
     @State private var micOn = true
     @State private var cameraOn = false
+    @State private var voicePresence = PresenceChannel()
 
     enum Phase: Equatable { case idle, connecting, connected, failed(String) }
 
@@ -32,7 +35,7 @@ struct VoiceChannelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .appBackground()
         .navigationTitle(channel.name).navigationBarTitleDisplayMode(.inline)
-        .onDisappear { Task { await room.disconnect() } }
+        .onDisappear { voicePresence.stop(); Task { await room.disconnect() } }
     }
 
     private var idle: some View {
@@ -113,6 +116,17 @@ struct VoiceChannelView: View {
             try await room.localParticipant.setMicrophone(enabled: true)
             micOn = true
             phase = .connected
+            if let uid = auth.userId {
+                voicePresence.start(
+                    topic: "presence:voice:server:\(channel.serverId.uuidString.lowercased())",
+                    key: uid.uuidString.lowercased(),
+                    payload: [
+                        "channelId": .string(channel.id.uuidString.lowercased()),
+                        "name": .string(auth.profile?.displayName ?? "Member"),
+                        "avatar": auth.profile?.avatarURL.map { AnyJSON.string($0) } ?? .null,
+                    ]
+                ) { _ in }
+            }
         } catch {
             let msg = (error as? WebAPI.APIError)?.message ?? error.localizedDescription
             phase = .failed(msg)
@@ -132,6 +146,7 @@ struct VoiceChannelView: View {
     }
 
     private func leave() async {
+        voicePresence.stop()
         await room.disconnect()
         phase = .idle
     }

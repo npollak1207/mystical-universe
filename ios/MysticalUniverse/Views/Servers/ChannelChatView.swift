@@ -1,5 +1,7 @@
 import SwiftUI
 import PhotosUI
+import Combine
+import Supabase
 
 private let CHANNEL_EMOJIS = ["👍", "❤️", "😂", "🔥", "🎉", "😮"]
 
@@ -19,6 +21,9 @@ struct ChannelChatView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var rt = RealtimeListener()
     @State private var rtReactions = RealtimeListener()
+    @State private var typingBroadcast = BroadcastChannel()
+    @State private var typers: [String: Date] = [:]
+    @State private var lastTypingSent = Date.distantPast
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -39,9 +44,15 @@ struct ChannelChatView: View {
         .onAppear {
             rt.start(table: "channel_messages", filter: "channel_id=eq.\(channel.id.uuidString)") { Task { await loadMessages() } }
             rtReactions.start(table: "channel_message_reactions", filter: "channel_id=eq.\(channel.id.uuidString)") { Task { await loadReactions() } }
+            typingBroadcast.start(topic: "channel:\(channel.id.uuidString.lowercased())", event: "typing") { msg in handleTyping(msg) }
         }
-        .onDisappear { rt.stop(); rtReactions.stop() }
+        .onDisappear { rt.stop(); rtReactions.stop(); typingBroadcast.stop() }
         .onChange(of: pickerItem) { _, item in Task { await sendImage(item) } }
+        .onChange(of: text) { _, _ in maybeSendTyping() }
+        .onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in
+            let now = Date()
+            typers = typers.filter { now.timeIntervalSince($0.value) < 4 }
+        }
         .alert("Edit message", isPresented: $showEdit) {
             TextField("Message", text: $editText)
             Button("Save") { Task { await saveEdit() } }
@@ -119,6 +130,12 @@ struct ChannelChatView: View {
 
     private var composer: some View {
         VStack(spacing: 0) {
+            if !typers.isEmpty {
+                let names = typers.keys.sorted().joined(separator: ", ")
+                Text("\(names) \(typers.count == 1 ? "is" : "are") typing…")
+                    .font(Theme.body(11)).italic().foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
+            }
             if let replyTarget {
                 HStack {
                     Text("Replying to \(replyTarget.sender?.displayName ?? "someone")").font(Theme.body(12)).foregroundStyle(Theme.muted)
@@ -184,6 +201,27 @@ struct ChannelChatView: View {
         editTarget = nil
         await loadMessages()
     }
+
+    // MARK: Typing (broadcast, interops with the web client)
+
+    private func handleTyping(_ msg: JSONObject) {
+        let p: JSONObject
+        if case .object(let inner)? = msg["payload"] { p = inner } else { p = msg }
+        guard case .string(let name)? = p["name"], case .string(let uid)? = p["userId"] else { return }
+        if uid == auth.userId?.uuidString.lowercased() { return }
+        typers[name] = Date()
+    }
+
+    private func maybeSendTyping() {
+        guard let uid = auth.userId else { return }
+        let now = Date()
+        guard now.timeIntervalSince(lastTypingSent) > 1.5 else { return }
+        lastTypingSent = now
+        typingBroadcast.send(event: "typing", message: [
+            "userId": .string(uid.uuidString.lowercased()),
+            "name": .string(auth.profile?.displayName ?? "Someone"),
+        ])
+    }
 }
 
 // MARK: - Channel / member / invite management sheets
@@ -222,9 +260,12 @@ struct CreateChannelSheet: View {
 
 struct MembersSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AuthStore.self) private var auth
     let server: Server
     let myRole: ServerRole?
     @State private var members: [ServerMemberRow] = []
+    @State private var presence = PresenceChannel()
+    @State private var online: Set<String> = []
     private var canManage: Bool { myRole == .owner || myRole == .admin }
 
     var body: some View {
@@ -233,6 +274,12 @@ struct MembersSheet: View {
                 ForEach(members) { m in
                     HStack(spacing: 10) {
                         RemoteImage(urlString: m.profile?.avatarURL).frame(width: 30, height: 30).clipShape(Circle())
+                            .overlay(alignment: .bottomTrailing) {
+                                if let pid = m.profile?.id, online.contains(pid.uuidString.lowercased()) {
+                                    Circle().fill(.green).frame(width: 9, height: 9)
+                                        .overlay(Circle().stroke(Theme.panel, lineWidth: 2))
+                                }
+                            }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.profile?.displayName ?? "Unknown").foregroundStyle(Theme.snow)
                             Text(m.role.rawValue).font(Theme.body(11)).foregroundStyle(Theme.muted)
@@ -259,6 +306,13 @@ struct MembersSheet: View {
             .navigationTitle("Members").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await load() }
+            .onAppear {
+                presence.start(
+                    topic: "presence:server:\(server.id.uuidString.lowercased())",
+                    key: auth.userId?.uuidString.lowercased() ?? UUID().uuidString.lowercased()
+                ) { online = $0 }
+            }
+            .onDisappear { presence.stop() }
         }
     }
     private func load() async { members = (try? await ServerService.members(serverId: server.id)) ?? [] }
