@@ -1,6 +1,8 @@
 import { requireProfile } from "@/lib/dal";
 import { acceptInvite } from "@/lib/actions/servers";
 
+export const unstable_instant = false;
+
 /** Shareable invite link: /invite/<code> → one-click join. */
 export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {
   await requireProfile();

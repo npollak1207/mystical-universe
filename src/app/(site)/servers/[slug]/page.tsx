@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireProfile } from "@/lib/dal";
 import { getServerBySlug, getServerChannels } from "@/lib/servers";
 
+export const unstable_instant = false;
+
 /** Land on a server → jump to its first text channel. */
 export default async function ServerPage({ params }: { params: Promise<{ slug: string }> }) {
   await requireProfile();

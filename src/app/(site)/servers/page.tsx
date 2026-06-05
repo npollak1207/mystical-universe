@@ -4,6 +4,8 @@ import { getMyServers, getPublicServers } from "@/lib/servers";
 import { createServer, joinServer, acceptInvite } from "@/lib/actions/servers";
 import { ServerRail } from "@/components/servers/server-rail";
 
+export const unstable_instant = false;
+
 const inp =
   "w-full rounded-xl border border-line bg-panel2 px-4 py-2.5 text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
 const label = "mb-1 block text-sm font-medium text-[#cdcdd4]";

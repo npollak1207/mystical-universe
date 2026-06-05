@@ -15,6 +15,8 @@ import { ChannelSidebar } from "@/components/servers/channel-sidebar";
 import { MemberList } from "@/components/servers/member-list";
 import { ChannelChat } from "@/components/servers/channel-chat";
 
+export const unstable_instant = false;
+
 export default async function ChannelPage({
   params,
 }: {

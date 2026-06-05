@@ -152,6 +152,26 @@ enum WebAPI {
             body: Body(name: name, description: description, categories: categories, tags: tags, titles: titles, authors: authors))
         return try JSONDecoder().decode(Resp.self, from: data).rules
     }
+
+    // MARK: Servers (privileged create + invite redemption run server-side)
+
+    struct CreatedServer: Decodable { let slug: String }
+
+    @discardableResult
+    static func createServer(name: String, description: String?, isPublic: Bool) async throws -> CreatedServer {
+        struct Body: Encodable { let name: String; let description: String?; let isPublic: Bool }
+        let data = try await request("api/m/servers", method: "POST",
+            body: Body(name: name, description: description, isPublic: isPublic))
+        return try JSONDecoder().decode(CreatedServer.self, from: data)
+    }
+
+    @discardableResult
+    static func acceptServerInvite(code: String) async throws -> String {
+        struct Body: Encodable { let code: String }
+        struct Resp: Decodable { let slug: String }
+        let data = try await request("api/m/servers/accept-invite", method: "POST", body: Body(code: code))
+        return try JSONDecoder().decode(Resp.self, from: data).slug
+    }
 }
 
 /// TMDB search result (mirrors the web `TmdbResult`).
