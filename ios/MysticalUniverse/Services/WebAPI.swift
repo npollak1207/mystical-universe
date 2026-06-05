@@ -182,6 +182,24 @@ enum WebAPI {
         let data = try await request("api/m/livekit/token", method: "POST", body: Body(channelId: channelId.uuidString))
         return try JSONDecoder().decode(VoiceToken.self, from: data)
     }
+
+    // MARK: Calls (CallKit / VoIP)
+
+    static func registerVoipPush(token: String) async {
+        struct Body: Encodable { let token: String; let platform: String }
+        _ = try? await request("api/m/push/register", method: "POST", body: Body(token: token, platform: "ios-voip"))
+    }
+
+    static func callToken(conversationId: UUID) async throws -> VoiceToken {
+        struct Body: Encodable { let conversationId: String }
+        let data = try await request("api/m/calls/token", method: "POST", body: Body(conversationId: conversationId.uuidString))
+        return try JSONDecoder().decode(VoiceToken.self, from: data)
+    }
+
+    static func startCall(conversationId: UUID) async throws {
+        struct Body: Encodable { let conversationId: String }
+        _ = try await request("api/m/calls/start", method: "POST", body: Body(conversationId: conversationId.uuidString))
+    }
 }
 
 /// TMDB search result (mirrors the web `TmdbResult`).

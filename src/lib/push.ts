@@ -36,41 +36,72 @@ function providerToken(): string {
 
 export type PushPayload = { title: string; body: string; badge?: number };
 
-/** Send a push to many device tokens. Returns tokens APNs rejected as gone (410/BadDeviceToken). */
-export async function sendPush(tokens: string[], payload: PushPayload): Promise<string[]> {
-  if (!apnsConfigured() || tokens.length === 0) return [];
-  const host = process.env.APNS_ENV === "production"
+function apnsHost(): string {
+  return process.env.APNS_ENV === "production"
     ? "https://api.push.apple.com"
     : "https://api.sandbox.push.apple.com";
-  const jwt = providerToken();
-  const body = JSON.stringify({
-    aps: { alert: { title: payload.title, body: payload.body }, sound: "default", badge: payload.badge },
-  });
+}
 
-  const client = http2.connect(host);
+/** Shared APNs HTTP/2 delivery. Returns tokens APNs rejected as gone. */
+async function deliver(
+  tokens: string[],
+  opts: { topic: string; pushType: "alert" | "voip"; priority: number; body: string },
+): Promise<string[]> {
+  const jwt = providerToken();
+  const client = http2.connect(apnsHost());
   const dead: string[] = [];
   try {
-    await Promise.all(tokens.map((token) => new Promise<void>((resolve) => {
-      const req = client.request({
-        ":method": "POST",
-        ":path": `/3/device/${token}`,
-        authorization: `bearer ${jwt}`,
-        "apns-topic": process.env.APNS_BUNDLE_ID,
-        "apns-push-type": "alert",
-      });
-      let status = 0; let resp = "";
-      req.setEncoding("utf8");
-      req.on("response", (h) => { status = Number(h[":status"]) || 0; });
-      req.on("data", (d) => { resp += d; });
-      req.on("end", () => {
-        if (status === 410 || resp.includes("BadDeviceToken") || resp.includes("Unregistered")) dead.push(token);
-        resolve();
-      });
-      req.on("error", () => resolve());
-      req.end(body);
-    })));
+    await Promise.all(
+      tokens.map((token) =>
+        new Promise<void>((resolve) => {
+          const req = client.request({
+            ":method": "POST",
+            ":path": `/3/device/${token}`,
+            authorization: `bearer ${jwt}`,
+            "apns-topic": opts.topic,
+            "apns-push-type": opts.pushType,
+            "apns-priority": String(opts.priority),
+          });
+          let status = 0;
+          let resp = "";
+          req.setEncoding("utf8");
+          req.on("response", (h) => { status = Number(h[":status"]) || 0; });
+          req.on("data", (d) => { resp += d; });
+          req.on("end", () => {
+            if (status === 410 || resp.includes("BadDeviceToken") || resp.includes("Unregistered")) dead.push(token);
+            resolve();
+          });
+          req.on("error", () => resolve());
+          req.end(opts.body);
+        }),
+      ),
+    );
   } finally {
     client.close();
   }
   return dead;
+}
+
+/** Send an alert push to many device tokens. */
+export async function sendPush(tokens: string[], payload: PushPayload): Promise<string[]> {
+  if (!apnsConfigured() || tokens.length === 0) return [];
+  const body = JSON.stringify({
+    aps: { alert: { title: payload.title, body: payload.body }, sound: "default", badge: payload.badge },
+  });
+  return deliver(tokens, { topic: process.env.APNS_BUNDLE_ID!, pushType: "alert", priority: 10, body });
+}
+
+/**
+ * Send a VoIP push (for CallKit incoming calls). Topic is <bundle>.voip and the
+ * payload is arbitrary call data the app reads in its PushKit handler. Works
+ * with the same token-based APNs key — no separate VoIP certificate needed.
+ */
+export async function sendVoipPush(tokens: string[], data: Record<string, unknown>): Promise<string[]> {
+  if (!apnsConfigured() || tokens.length === 0) return [];
+  return deliver(tokens, {
+    topic: `${process.env.APNS_BUNDLE_ID}.voip`,
+    pushType: "voip",
+    priority: 10,
+    body: JSON.stringify(data),
+  });
 }

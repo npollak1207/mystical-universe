@@ -66,6 +66,7 @@ targets:
         UIBackgroundModes:
           - remote-notification
           - audio
+          - voip
         NSMicrophoneUsageDescription: Talk in voice channels.
         NSCameraUsageDescription: Show your camera in voice channels.
         NSAppTransportSecurity:

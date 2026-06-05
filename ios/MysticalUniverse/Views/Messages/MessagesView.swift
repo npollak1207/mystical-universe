@@ -82,6 +82,15 @@ struct ConversationView: View {
         .appBackground()
         .navigationTitle(summary.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { @MainActor in
+                        CallManager.shared.startOutgoing(conversationId: summary.conversation.id, peerName: summary.title)
+                    }
+                } label: { Image(systemName: "phone.fill") }
+            }
+        }
         .task { await load() }
         .onAppear {
             rt.start(table: "messages", filter: "conversation_id=eq.\(summary.conversation.id.uuidString)") {

@@ -33,6 +33,7 @@ struct SplashView: View {
 /// The five primary destinations, mirroring the web site nav.
 struct MainTabView: View {
     @Environment(AuthStore.self) private var auth
+    @ObservedObject private var calls = CallManager.shared
     @State private var unread = 0
     @State private var rt = RealtimeListener()
 
@@ -53,9 +54,11 @@ struct MainTabView: View {
                 .tabItem { Label("Servers", systemImage: "person.3.fill") }
         }
         .tint(Theme.accent)
+        .fullScreenCover(item: $calls.activeCall) { call in CallView(call: call) }
         .task {
             await refreshUnread()
             PushManager.requestAndRegister()
+            CallManager.shared.start()
         }
         .onAppear {
             guard let uid = auth.userId else { return }
