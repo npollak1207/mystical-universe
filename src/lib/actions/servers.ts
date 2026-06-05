@@ -76,10 +76,11 @@ const ChannelSchema = z.object({
 });
 
 export async function createChannel(formData: FormData) {
-  await requireProfile();
+  const profile = await requireProfile();
   const serverId = formData.get("serverId") as string;
   const slug = formData.get("slug") as string;
   const categoryId = (formData.get("categoryId") as string) || null;
+  const isPrivate = formData.get("isPrivate") === "on" || formData.get("isPrivate") === "true";
   const p = ChannelSchema.parse({
     name: formData.get("name"),
     kind: formData.get("kind") || "text",
@@ -94,12 +95,45 @@ export async function createChannel(formData: FormData) {
       name: slugify(p.name) || p.name,
       kind: p.kind,
       topic: p.topic || null,
+      is_private: isPrivate,
     })
     .select("id")
     .single();
+  // Private channels start with just their creator; managers always see them.
+  if (data?.id && isPrivate) {
+    await supabase.from("channel_members").insert({ channel_id: data.id, user_id: profile.id });
+  }
   revalidatePath(`/servers/${slug}`);
   if (data?.id) redirect(`/servers/${slug}/${data.id}`);
   redirect(`/servers/${slug}`);
+}
+
+export async function addChannelMember(formData: FormData) {
+  await requireProfile();
+  const channelId = formData.get("channelId") as string;
+  const slug = formData.get("slug") as string;
+  const username = ((formData.get("username") as string) || "").trim().replace(/^@/, "");
+  if (!channelId || !username) redirect(`/servers/${slug}/${channelId}`);
+  const supabase = await createSupabaseServerClient();
+  const { data: prof } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
+  if (prof?.id) {
+    await supabase
+      .from("channel_members")
+      .upsert({ channel_id: channelId, user_id: prof.id }, { onConflict: "channel_id,user_id" });
+  }
+  revalidatePath(`/servers/${slug}/${channelId}`);
+  redirect(`/servers/${slug}/${channelId}`);
+}
+
+export async function removeChannelMember(formData: FormData) {
+  await requireProfile();
+  const channelId = formData.get("channelId") as string;
+  const slug = formData.get("slug") as string;
+  const userId = formData.get("userId") as string;
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("channel_members").delete().eq("channel_id", channelId).eq("user_id", userId);
+  revalidatePath(`/servers/${slug}/${channelId}`);
+  redirect(`/servers/${slug}/${channelId}`);
 }
 
 export async function createCategory(formData: FormData) {

@@ -35,7 +35,7 @@ function ChannelGroup({
                 href={`/servers/${slug}/${c.id}`}
                 className={`flex items-center gap-2 truncate rounded-md px-2 py-1 text-sm ${active ? "bg-panel2 text-snow" : isUnread ? "font-semibold text-snow hover:bg-panel2/60" : "text-[#cdcdd4] hover:bg-panel2/60 hover:text-snow"}`}
               >
-                <span className="text-muted">{prefix}</span>
+                <span className="text-muted">{c.is_private ? "🔒" : prefix}</span>
                 <span className="truncate">{c.name}</span>
                 {isUnread && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-accent" />}
               </Link>
@@ -111,6 +111,9 @@ export function ChannelSidebar({
                     ))}
                   </select>
                 )}
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  <input type="checkbox" name="isPrivate" className="h-3.5 w-3.5 accent-grape" /> Private channel
+                </label>
                 <button className="btn-neon w-full px-3 py-1.5 text-xs">Create</button>
               </form>
             </details>

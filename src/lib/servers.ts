@@ -167,6 +167,19 @@ export async function getServerMembers(serverId: string): Promise<MemberWithProf
   return (data ?? []) as unknown as MemberWithProfile[];
 }
 
+export async function getChannelMembers(
+  channelId: string,
+): Promise<{ id: string; username: string; display_name: string; avatar_url: string | null }[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("channel_members")
+    .select("profile:profiles(id, username, display_name, avatar_url)")
+    .eq("channel_id", channelId);
+  return ((data ?? []) as unknown as { profile: { id: string; username: string; display_name: string; avatar_url: string | null } | null }[])
+    .map((r) => r.profile)
+    .filter((p): p is { id: string; username: string; display_name: string; avatar_url: string | null } => Boolean(p));
+}
+
 export async function getServerInvites(serverId: string): Promise<ServerInvite[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase

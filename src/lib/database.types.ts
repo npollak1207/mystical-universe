@@ -225,6 +225,7 @@ export interface Channel {
   kind: ChannelKind;
   topic: string | null;
   position: number;
+  is_private: boolean;
   created_at: string;
 }
 

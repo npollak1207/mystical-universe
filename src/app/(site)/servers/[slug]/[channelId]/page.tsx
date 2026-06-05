@@ -10,9 +10,11 @@ import {
   getChannelMessages,
   getChannelReactions,
   getUnreadChannelIds,
+  getChannelMembers,
   getServerMembers,
   getServerInvites,
 } from "@/lib/servers";
+import { addChannelMember, removeChannelMember } from "@/lib/actions/servers";
 import { ServerRail } from "@/components/servers/server-rail";
 import { ChannelSidebar } from "@/components/servers/channel-sidebar";
 import { MemberList } from "@/components/servers/member-list";
@@ -54,6 +56,7 @@ export default async function ChannelPage({
     channel.kind === "text"
       ? await Promise.all([getChannelMessages(channel.id), getChannelReactions(channel.id)])
       : [[], []];
+  const channelMembers = channel.is_private && canManage ? await getChannelMembers(channel.id) : [];
 
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden">
@@ -70,9 +73,35 @@ export default async function ChannelPage({
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <span className="text-muted">{channel.kind === "voice" ? "🔊" : "#"}</span>
+          <span className="text-muted">{channel.is_private ? "🔒" : channel.kind === "voice" ? "🔊" : "#"}</span>
           <span className="font-semibold text-snow">{channel.name}</span>
           {channel.topic && <span className="ml-2 truncate text-sm text-muted">— {channel.topic}</span>}
+          {channel.is_private && canManage && (
+            <details className="relative ml-auto">
+              <summary className="cursor-pointer list-none text-xs text-muted hover:text-accent-bright">Manage access</summary>
+              <div className="absolute right-0 z-20 mt-2 w-64 space-y-2 rounded-xl border border-line bg-panel p-3 shadow-lg">
+                <form action={addChannelMember} className="flex gap-2">
+                  <input type="hidden" name="channelId" value={channel.id} />
+                  <input type="hidden" name="slug" value={server.slug} />
+                  <input name="username" placeholder="add by @username" className="w-full rounded-lg border border-line bg-panel2 px-2 py-1 text-xs text-snow focus:border-accent focus:outline-none" />
+                  <button className="btn-neon px-3 py-1 text-xs">Add</button>
+                </form>
+                <ul className="space-y-1">
+                  {channelMembers.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate text-[#cdcdd4]">{m.display_name}</span>
+                      <form action={removeChannelMember}>
+                        <input type="hidden" name="channelId" value={channel.id} />
+                        <input type="hidden" name="slug" value={server.slug} />
+                        <input type="hidden" name="userId" value={m.id} />
+                        <button className="text-muted hover:text-accent-bright" aria-label="Remove">✕</button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
+          )}
         </header>
 
         {channel.kind === "text" ? (
