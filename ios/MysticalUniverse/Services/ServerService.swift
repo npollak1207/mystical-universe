@@ -64,14 +64,52 @@ enum ServerService {
 
     // MARK: Writes (RLS permits members / managers)
 
-    static func send(channelId: UUID, senderId: UUID, body: String) async throws {
-        struct Row: Encodable { let channel_id: String; let sender_id: String; let body: String }
+    static func send(channelId: UUID, senderId: UUID, body: String, imageURL: String? = nil, replyToId: UUID? = nil) async throws {
+        struct Row: Encodable {
+            let channel_id: String; let sender_id: String; let body: String
+            let image_url: String?; let reply_to_id: String?
+        }
         _ = try await Supa.client.from("channel_messages")
-            .insert(Row(channel_id: channelId.uuidString, sender_id: senderId.uuidString, body: body)).execute()
+            .insert(Row(channel_id: channelId.uuidString, sender_id: senderId.uuidString, body: body,
+                        image_url: imageURL, reply_to_id: replyToId?.uuidString)).execute()
+    }
+
+    static func editMessage(id: UUID, body: String) async throws {
+        struct Patch: Encodable { let body: String; let edited_at: String }
+        _ = try await Supa.client.from("channel_messages")
+            .update(Patch(body: body, edited_at: ISO8601DateFormatter().string(from: Date())))
+            .eq("id", value: id.uuidString).execute()
     }
 
     static func deleteMessage(id: UUID) async throws {
         _ = try await Supa.client.from("channel_messages").delete().eq("id", value: id.uuidString).execute()
+    }
+
+    static func reactions(channelId: UUID) async throws -> [ChannelReaction] {
+        try await Supa.client.from("channel_message_reactions")
+            .select("message_id, emoji, user_id")
+            .eq("channel_id", value: channelId.uuidString).execute().value
+    }
+
+    static func toggleReaction(messageId: UUID, channelId: UUID, userId: UUID, emoji: String) async throws {
+        struct Row: Decodable { let emoji: String }
+        let existing: [Row] = try await Supa.client.from("channel_message_reactions")
+            .select("emoji")
+            .eq("message_id", value: messageId.uuidString)
+            .eq("user_id", value: userId.uuidString)
+            .eq("emoji", value: emoji)
+            .execute().value
+        if existing.isEmpty {
+            struct Ins: Encodable { let message_id: String; let channel_id: String; let user_id: String; let emoji: String }
+            _ = try await Supa.client.from("channel_message_reactions")
+                .insert(Ins(message_id: messageId.uuidString, channel_id: channelId.uuidString, user_id: userId.uuidString, emoji: emoji))
+                .execute()
+        } else {
+            _ = try await Supa.client.from("channel_message_reactions").delete()
+                .eq("message_id", value: messageId.uuidString)
+                .eq("user_id", value: userId.uuidString)
+                .eq("emoji", value: emoji).execute()
+        }
     }
 
     static func createChannel(serverId: UUID, name: String, kind: ChannelKind) async throws {

@@ -46,6 +46,8 @@ struct ChannelMessage: Codable, Identifiable, Hashable {
     let channelId: UUID
     let senderId: UUID
     var body: String
+    var imageURL: String?
+    var replyToId: UUID?
     var editedAt: Date?
     let createdAt: Date
     let sender: Profile?
@@ -54,8 +56,22 @@ struct ChannelMessage: Codable, Identifiable, Hashable {
         case id, body, sender
         case channelId = "channel_id"
         case senderId = "sender_id"
+        case imageURL = "image_url"
+        case replyToId = "reply_to_id"
         case editedAt = "edited_at"
         case createdAt = "created_at"
+    }
+}
+
+struct ChannelReaction: Codable, Hashable {
+    let messageId: UUID
+    let emoji: String
+    let userId: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case emoji
+        case messageId = "message_id"
+        case userId = "user_id"
     }
 }
 
