@@ -13,7 +13,7 @@ keys/toggles only the account owner can do.
 
 | Var | Where | Status |
 |---|---|---|
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL` | Vercel (prod) + `.env.local` | ✅ set (LiveKit Cloud) |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL` | Vercel (prod) + `.env.local` | ✅ set 2026-06-06 (LiveKit Cloud project `tmu`, `wss://tmu-rltcr0ws.livekit.cloud`). ⚠️ **Preview NOT set** — `vercel env add … preview` hits a CLI `git_branch_required` bug; set via dashboard. Prod needs a redeploy to take effect. |
 | `APNS_BUNDLE_ID` = `com.mysticaluniverse.app` | Vercel + `.env.local` | ✅ set |
 | `APNS_ENV` | Vercel = `production`, `.env.local` = `sandbox` | ✅ set |
 | `PUSH_HOOK_SECRET` | Vercel (prod) | ✅ set (value NOT in repo — see Vercel) |

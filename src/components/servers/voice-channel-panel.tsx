@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   LiveKitRoom,
@@ -46,7 +46,7 @@ export function VoiceChannelPanel({
     };
   }, [conn, serverId, channelId, me]);
 
-  async function join() {
+  const join = useCallback(async () => {
     setJoining(true);
     setError(null);
     try {
@@ -59,18 +59,33 @@ export function VoiceChannelPanel({
     } finally {
       setJoining(false);
     }
-  }
+  }, [channelId]);
+
+  // Discord-style: connect the moment the channel opens, and re-connect when
+  // switching between voice channels (channelId changes without a remount).
+  useEffect(() => {
+    setConn(null);
+    void join();
+  }, [join]);
 
   if (!conn) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
         <p className="text-5xl">🔊</p>
         <p className="font-display text-lg font-semibold text-snow">{channelName}</p>
-        <p className="max-w-sm text-sm text-muted">Real-time voice. Others in the channel will hear you.</p>
-        <button onClick={join} disabled={joining} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-50">
-          {joining ? "Connecting…" : "Join voice"}
-        </button>
-        {error && <p className="text-sm text-accent-bright">{error}</p>}
+        <p className="max-w-sm text-sm text-muted">
+          {error ? "Couldn’t connect to voice." : "Connecting to voice…"}
+        </p>
+        {error ? (
+          <>
+            <button onClick={join} disabled={joining} className="btn-neon px-5 py-2.5 text-sm disabled:opacity-50">
+              {joining ? "Connecting…" : "Try again"}
+            </button>
+            <p className="text-sm text-accent-bright">{error}</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">{joining ? "Connecting…" : "Starting…"}</p>
+        )}
       </div>
     );
   }
