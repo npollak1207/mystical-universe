@@ -11,6 +11,7 @@ struct TitleDetailView: View {
     @State private var onWatchlist = false
     @State private var related: [Article] = []
     @State private var discussion: [Post] = []
+    @State private var communities: [Server] = []
     @State private var showCompose = false
     @State private var busy = false
 
@@ -39,6 +40,26 @@ struct TitleDetailView: View {
                         SectionHeader(title: "Related coverage")
                         ForEach(related) { article in
                             NavigationLink(value: article) { ArticleCard(article: article) }.buttonStyle(.plain)
+                        }
+                    }
+
+                    if !communities.isEmpty {
+                        Divider().overlay(Theme.line)
+                        SectionHeader(title: "Communities")
+                        ForEach(communities) { s in
+                            NavigationLink { ServerDetailView(server: s) } label: {
+                                HStack(spacing: 10) {
+                                    RemoteImage(urlString: s.iconURL).frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 9))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(s.name).foregroundStyle(Theme.snow)
+                                        if let d = s.description, !d.isEmpty {
+                                            Text(d).font(Theme.body(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                                }
+                            }.buttonStyle(.plain)
                         }
                     }
 
@@ -134,9 +155,11 @@ struct TitleDetailView: View {
         async let r = try? TitleService.ratings(titleId: title.id, userId: auth.userId)
         async let rel = try? ContentService.articlesForTitle(titleId: title.id)
         async let disc = try? FeedService.postsForTitle(titleId: title.id)
+        async let comm = try? ServerService.serversForTitle(title.id)
         rating = await r ?? TitleService.RatingSummary()
         related = await rel ?? []
         discussion = await disc ?? []
+        communities = await comm ?? []
         if let uid = auth.userId {
             watched = (try? await TitleService.isWatched(titleId: title.id, userId: uid)) ?? false
             onWatchlist = (try? await SocialService.isFollowing(targetType: .title, targetId: title.id, followerId: uid)) ?? false

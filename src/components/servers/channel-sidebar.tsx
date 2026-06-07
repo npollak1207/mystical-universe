@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Channel, ChannelCategory, ServerRole, ServerInvite } from "@/lib/database.types";
-import { createChannel, createCategory, createInvite, deleteInvite, leaveServer } from "@/lib/actions/servers";
+import { createChannel, createCategory, leaveServer } from "@/lib/actions/servers";
 import { VoicePresenceChannels } from "@/components/servers/voice-presence-channels";
+import { ChannelTitlePicker } from "@/components/servers/channel-title-picker";
+import { ServerInvitePanel } from "@/components/servers/server-invite-panel";
 
 const inp =
   "w-full rounded-lg border border-line bg-panel2 px-2.5 py-1.5 text-sm text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none";
@@ -103,6 +105,7 @@ export function ChannelSidebar({
                   <option value="text">Text channel</option>
                   <option value="voice">Voice channel</option>
                 </select>
+                <ChannelTitlePicker />
                 {categories.length > 0 && (
                   <select name="categoryId" defaultValue="" className={inp}>
                     <option value="">No category</option>
@@ -113,6 +116,9 @@ export function ChannelSidebar({
                 )}
                 <label className="flex items-center gap-2 text-xs text-muted">
                   <input type="checkbox" name="isPrivate" className="h-3.5 w-3.5 accent-grape" /> Private channel
+                </label>
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  <input type="checkbox" name="spoilerGated" className="h-3.5 w-3.5 accent-grape" /> Spoiler-gated (linked title only — hidden until watched)
                 </label>
                 <button className="btn-neon w-full px-3 py-1.5 text-xs">Create</button>
               </form>
@@ -131,30 +137,7 @@ export function ChannelSidebar({
       </div>
 
       <div className="space-y-2 border-t border-line p-3">
-        {canManage && (
-          <details>
-            <summary className="cursor-pointer text-xs text-muted hover:text-accent-bright">Invites</summary>
-            <form action={createInvite} className="mt-2 flex items-end gap-2">
-              <input type="hidden" name="serverId" value={server.id} />
-              <input type="hidden" name="slug" value={server.slug} />
-              <input name="expiresDays" type="number" min="1" placeholder="days" className={`${inp} w-16`} />
-              <input name="maxUses" type="number" min="1" placeholder="uses" className={`${inp} w-16`} />
-              <button className="btn-neon px-3 py-1.5 text-xs">New</button>
-            </form>
-            <ul className="mt-2 space-y-1">
-              {invites.map((i) => (
-                <li key={i.code} className="flex items-center justify-between gap-2 text-xs">
-                  <code className="truncate text-accent-bright">/invite/{i.code}</code>
-                  <form action={deleteInvite}>
-                    <input type="hidden" name="code" value={i.code} />
-                    <input type="hidden" name="slug" value={server.slug} />
-                    <button className="text-muted hover:text-accent-bright" aria-label="Delete invite">✕</button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {canManage && <ServerInvitePanel server={{ id: server.id, slug: server.slug }} invites={invites} />}
         {role && role !== "owner" && (
           <form action={leaveServer}>
             <input type="hidden" name="serverId" value={server.id} />

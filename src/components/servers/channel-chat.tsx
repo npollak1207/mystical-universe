@@ -9,6 +9,7 @@ import {
   deleteChannelMessage,
   editChannelMessage,
   toggleReaction,
+  togglePinMessage,
   markChannelRead,
 } from "@/lib/actions/servers";
 import { Avatar } from "@/components/avatar";
@@ -194,7 +195,7 @@ export function ChannelChat({
     const clientId = crypto.randomUUID();
     const optimistic: ChatMessage = {
       id: clientId, channel_id: channelId, sender_id: me.id, body, image_url: null,
-      reply_to_id: replyTo?.id ?? null, edited_at: null, created_at: new Date().toISOString(), sender: me,
+      reply_to_id: replyTo?.id ?? null, edited_at: null, pinned_at: null, created_at: new Date().toISOString(), sender: me,
     };
     setMessages((prev) => [...prev, optimistic]);
     setText("");
@@ -223,6 +224,15 @@ export function ChannelChat({
     await sendChannelMessage(fd);
   }
 
+  async function pin(m: ChatMessage) {
+    const now = m.pinned_at ? null : new Date().toISOString();
+    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, pinned_at: now } : x)));
+    const fd = new FormData();
+    fd.set("id", m.id);
+    fd.set("channelId", channelId);
+    await togglePinMessage(fd);
+  }
+
   async function saveEdit(id: string) {
     const body = editDraft.trim();
     setEditingId(null);
@@ -234,8 +244,28 @@ export function ChannelChat({
     await editChannelMessage(fd);
   }
 
+  const pinned = messages.filter((m) => m.pinned_at);
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
+      {pinned.length > 0 && (
+        <details className="border-b border-line bg-panel/60 px-4 py-2">
+          <summary className="cursor-pointer text-xs font-semibold text-muted hover:text-accent-bright">
+            📌 {pinned.length} pinned message{pinned.length === 1 ? "" : "s"}
+          </summary>
+          <ul className="mt-2 space-y-1.5">
+            {pinned.map((m) => (
+              <li key={m.id} className="flex items-start gap-2 rounded-lg bg-panel2 px-2.5 py-1.5 text-xs">
+                <span className="font-medium text-snow">{(m.sender ?? senders.get(m.sender_id))?.display_name ?? "Someone"}:</span>
+                <span className="min-w-0 flex-1 truncate text-[#cdcdd4]">{m.body || "📷 image"}</span>
+                {canModerate && (
+                  <button onClick={() => pin(m)} className="shrink-0 text-muted hover:text-accent-bright" aria-label="Unpin">✕</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="flex-1 space-y-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 && (
           <p className="mt-8 text-center text-sm text-muted">This is the start of #{channelName}. Say hi 👋</p>
@@ -317,6 +347,9 @@ export function ChannelChat({
                 <div className="absolute right-0 top-0 hidden items-center gap-2 rounded-lg border border-line bg-panel px-2 py-1 text-xs text-muted group-hover:flex">
                   <button onClick={() => setPickerFor(pickerFor === m.id ? null : m.id)} className="hover:text-accent-bright" aria-label="React">😊</button>
                   <button onClick={() => setReplyTo(m)} className="hover:text-accent-bright" aria-label="Reply">↩</button>
+                  {canModerate && (
+                    <button onClick={() => pin(m)} className="hover:text-accent-bright" aria-label={m.pinned_at ? "Unpin" : "Pin"}>📌</button>
+                  )}
                   {mine && (
                     <button onClick={() => { setEditingId(m.id); setEditDraft(m.body); }} className="hover:text-accent-bright" aria-label="Edit">✎</button>
                   )}

@@ -13,13 +13,20 @@ import {
   getChannelMembers,
   getServerMembers,
   getServerInvites,
+  getServerRoles,
+  getMemberRoleLinks,
+  getChannelGateRoleIds,
 } from "@/lib/servers";
-import { addChannelMember, removeChannelMember } from "@/lib/actions/servers";
+import { addChannelMember, removeChannelMember, toggleChannelGate } from "@/lib/actions/servers";
+import { getTitleById } from "@/lib/queries";
+import { getTitleRatingSummary, isWatched, getWatchCount } from "@/lib/social";
+import { getTitleExtras } from "@/lib/tmdb";
 import { ServerRail } from "@/components/servers/server-rail";
 import { ChannelSidebar } from "@/components/servers/channel-sidebar";
 import { MemberList } from "@/components/servers/member-list";
 import { ChannelChat } from "@/components/servers/channel-chat";
 import { VoiceChannelPanel } from "@/components/servers/voice-channel-panel";
+import { ChannelTitleBanner } from "@/components/servers/channel-title-banner";
 
 export const unstable_instant = false;
 
@@ -39,15 +46,18 @@ export default async function ChannelPage({
   if (!role && !server.is_public) redirect("/servers");
 
   const canManage = role === "owner" || role === "admin";
-  const [mine, channels, categories, channel, members, invites] = await Promise.all([
+  const [mine, channels, categories, channel, members, invites, roles, roleLinks] = await Promise.all([
     getMyServers(profile.id),
     getServerChannels(server.id),
     getServerCategories(server.id),
     getChannel(channelId),
     getServerMembers(server.id),
     canManage ? getServerInvites(server.id) : Promise.resolve([]),
+    getServerRoles(server.id),
+    getMemberRoleLinks(server.id),
   ]);
   if (!channel || channel.server_id !== server.id) notFound();
+  const gateRoleIds = canManage ? await getChannelGateRoleIds(channel.id) : [];
 
   const textChannelIds = channels.filter((c) => c.kind === "text").map((c) => c.id);
   const unreadChannelIds = role ? await getUnreadChannelIds(textChannelIds, profile.id) : [];
@@ -57,6 +67,21 @@ export default async function ChannelPage({
       ? await Promise.all([getChannelMessages(channel.id), getChannelReactions(channel.id)])
       : [[], []];
   const channelMembers = channel.is_private && canManage ? await getChannelMembers(channel.id) : [];
+
+  // Title Channels: if this channel is bound to a movie/show, load it + the
+  // viewer's rating/watched state for the header banner.
+  const boundTitle = channel.title_id ? await getTitleById(channel.title_id) : null;
+  const [titleRating, titleWatched, titleWatchCount, titleExtras] = boundTitle
+    ? await Promise.all([
+        getTitleRatingSummary(boundTitle.id, profile.id),
+        isWatched(boundTitle.id, profile.id),
+        getWatchCount(boundTitle.id),
+        boundTitle.tmdb_id ? getTitleExtras(boundTitle.tmdb_id, boundTitle.kind === "tv" ? "tv" : "movie") : Promise.resolve(null),
+      ])
+    : [null, false, 0, null];
+  // Spoiler gate: hide content until the viewer has watched the bound title.
+  // Managers always bypass so they can moderate.
+  const spoilerLocked = channel.spoiler_gated && !!boundTitle && !titleWatched && !canManage;
 
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden">
@@ -72,6 +97,18 @@ export default async function ChannelPage({
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
+        {boundTitle && (
+          <ChannelTitleBanner
+            title={boundTitle}
+            avg={titleRating?.avg ?? null}
+            count={titleRating?.count ?? 0}
+            mine={titleRating?.mine ?? null}
+            watched={titleWatched}
+            signedIn={!!role}
+            watchCount={titleWatchCount}
+            providers={titleExtras?.providers.flatrate ?? []}
+          />
+        )}
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <span className="text-muted">{channel.is_private ? "🔒" : channel.kind === "voice" ? "🔊" : "#"}</span>
           <span className="font-semibold text-snow">{channel.name}</span>
@@ -102,9 +139,44 @@ export default async function ChannelPage({
               </div>
             </details>
           )}
+          {canManage && roles.length > 0 && (
+            <details className={`relative ${channel.is_private ? "" : "ml-auto"}`}>
+              <summary className="cursor-pointer list-none text-xs text-muted hover:text-accent-bright">Restrict by role</summary>
+              <div className="absolute right-0 z-20 mt-2 w-64 space-y-1 rounded-xl border border-line bg-panel p-3 shadow-lg">
+                <p className="pb-1 text-[11px] text-muted">
+                  {gateRoleIds.length === 0 ? "Open to everyone who can see this channel." : "Only members with a checked role (or managers) can view."}
+                </p>
+                {roles.map((r) => {
+                  const on = gateRoleIds.includes(r.id);
+                  return (
+                    <form key={r.id} action={toggleChannelGate}>
+                      <input type="hidden" name="channelId" value={channel.id} />
+                      <input type="hidden" name="slug" value={server.slug} />
+                      <input type="hidden" name="roleId" value={r.id} />
+                      <input type="hidden" name="on" value={on ? "false" : "true"} />
+                      <button className="flex w-full items-center gap-1.5 text-left text-xs text-[#cdcdd4] hover:text-accent-bright">
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: r.color ?? "#a855f7" }} />
+                        <span className="flex-1 truncate">{r.name}</span>
+                        <span className="text-muted">{on ? "✓" : "+"}</span>
+                      </button>
+                    </form>
+                  );
+                })}
+              </div>
+            </details>
+          )}
         </header>
 
-        {channel.kind === "text" ? (
+        {spoilerLocked ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+            <p className="text-5xl">🤫</p>
+            <p className="font-display text-lg font-semibold text-snow">Spoilers ahead</p>
+            <p className="max-w-sm text-sm text-muted">
+              This channel discusses spoilers for <span className="text-snow">{boundTitle!.name}</span>. Mark it
+              <span className="text-snow"> watched</span> (use the ✓ in the banner above) to unlock the conversation.
+            </p>
+          </div>
+        ) : channel.kind === "text" ? (
           <ChannelChat
             channelId={channel.id}
             channelName={channel.name}
@@ -135,7 +207,7 @@ export default async function ChannelPage({
         )}
       </main>
 
-      <MemberList serverId={server.id} slug={server.slug} members={members} role={role} meId={profile.id} />
+      <MemberList serverId={server.id} slug={server.slug} members={members} role={role} meId={profile.id} roles={roles} roleLinks={roleLinks} />
     </div>
   );
 }

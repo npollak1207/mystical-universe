@@ -1210,6 +1210,16 @@ export async function isWatched(titleId: string, viewerId: string | null): Promi
   return Boolean(data);
 }
 
+/** How many people have marked a title watched (for Title Channel banners). */
+export async function getWatchCount(titleId: string): Promise<number> {
+  const supabase = await createSupabaseServerClient();
+  const { count } = await supabase
+    .from("title_watch")
+    .select("title_id", { count: "exact", head: true })
+    .eq("title_id", titleId);
+  return count ?? 0;
+}
+
 export type ListWithCount = UserList & { count: number };
 
 /** A user's lists (RLS hides private ones from other viewers) with item counts. */

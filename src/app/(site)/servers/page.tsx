@@ -3,6 +3,8 @@ import { requireProfile } from "@/lib/dal";
 import { getMyServers, getPublicServers } from "@/lib/servers";
 import { createServer, joinServer, acceptInvite } from "@/lib/actions/servers";
 import { ServerRail } from "@/components/servers/server-rail";
+import { ServerIconField } from "@/components/servers/server-icon-field";
+import { ChannelTitlePicker } from "@/components/servers/channel-title-picker";
 
 export const unstable_instant = false;
 
@@ -14,16 +16,18 @@ const INVITE_MSG: Record<string, string> = {
   invalid: "That invite code isn’t valid.",
   expired: "That invite has expired.",
   used: "That invite has reached its use limit.",
+  sent: "Invite sent — it’s in their messages.",
+  nouser: "Couldn’t find anyone with that username.",
 };
 
 export default async function ServersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string }>;
+  searchParams: Promise<{ invite?: string; q?: string }>;
 }) {
   const profile = await requireProfile();
-  const { invite } = await searchParams;
-  const [mine, publicServers] = await Promise.all([getMyServers(profile.id), getPublicServers(60)]);
+  const { invite, q } = await searchParams;
+  const [mine, publicServers] = await Promise.all([getMyServers(profile.id), getPublicServers(60, q)]);
   const joined = new Set(mine.map((s) => s.id));
   const discover = publicServers.filter((s) => !joined.has(s.id));
 
@@ -45,6 +49,7 @@ export default async function ServersPage({
           <section className="space-y-3 rounded-2xl border border-line bg-panel p-5">
             <p className="font-display font-semibold text-snow">Create a server</p>
             <form action={createServer} className="space-y-3">
+              <ServerIconField />
               <div>
                 <label className={label} htmlFor="name">Name</label>
                 <input id="name" name="name" required placeholder="My Community" className={inp} />
@@ -52,6 +57,19 @@ export default async function ServersPage({
               <div>
                 <label className={label} htmlFor="description">Description</label>
                 <textarea id="description" name="description" rows={2} className={inp} />
+              </div>
+              <div>
+                <label className={label} htmlFor="template">Template</label>
+                <select id="template" name="template" defaultValue="general" className={inp}>
+                  <option value="general">General community — #general + voice</option>
+                  <option value="watch_club">Watch club — announcements, general, Watch Party voice</option>
+                  <option value="review_crew">Review crew — general, reviews, recommendations</option>
+                  <option value="title_fan">Title fan server — general, spoiler-gated #spoilers, Watch Party (needs a title below)</option>
+                </select>
+              </div>
+              <div>
+                <span className={label}>Featured title (optional; required for the Title-fan template)</span>
+                <ChannelTitlePicker />
               </div>
               <label className="flex items-center gap-2 text-sm text-[#cdcdd4]">
                 <input type="checkbox" name="isPublic" className="h-4 w-4 accent-grape" />
@@ -75,8 +93,14 @@ export default async function ServersPage({
           {/* Discovery */}
           <section>
             <p className="mb-3 font-display font-semibold text-snow">Discover public servers</p>
+            <form method="GET" className="mb-3 flex gap-2">
+              <input name="q" defaultValue={q ?? ""} placeholder="Search servers by name" className={inp} />
+              <button className="rounded-full border border-line px-5 py-2.5 text-sm font-medium text-[#cdcdd4] hover:border-accent/50 hover:text-accent-bright">
+                Search
+              </button>
+            </form>
             {discover.length === 0 ? (
-              <p className="text-sm text-muted">No public servers to show yet.</p>
+              <p className="text-sm text-muted">{q ? "No servers match that search." : "No public servers to show yet."}</p>
             ) : (
               <ul className="space-y-2">
                 {discover.map((s) => (

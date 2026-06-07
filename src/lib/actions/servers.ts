@@ -3,11 +3,13 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseAdminClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/dal";
 import { slugify } from "@/lib/utils";
-import { randomCode, createServerRecord, acceptInviteRecord } from "@/lib/server-admin";
+import { randomCode, createServerRecord, acceptInviteRecord, getOrCreatePrimaryInvite, type ServerTemplate } from "@/lib/server-admin";
+import { SITE_URL } from "@/lib/site";
 import { notify } from "@/lib/actions/notifications";
+import { searchTmdb } from "@/lib/tmdb";
 import type { ServerRole } from "@/lib/database.types";
 
 // ----- Servers -------------------------------------------------------------
@@ -18,6 +20,8 @@ const ServerSchema = z.object({
   isPublic: z.boolean().default(false),
 });
 
+const TEMPLATES: ServerTemplate[] = ["general", "watch_club", "review_crew", "title_fan"];
+
 export async function createServer(formData: FormData) {
   const profile = await requireProfile();
   const p = ServerSchema.parse({
@@ -25,14 +29,86 @@ export async function createServer(formData: FormData) {
     description: formData.get("description") ?? "",
     isPublic: formData.get("isPublic") === "on" || formData.get("isPublic") === "true",
   });
+  const raw = formData.get("template") as string;
+  const template: ServerTemplate = TEMPLATES.includes(raw as ServerTemplate) ? (raw as ServerTemplate) : "general";
+  const titleId = (formData.get("titleId") as string) || null;
+  const iconUrl = (formData.get("iconUrl") as string) || null;
 
   const { slug } = await createServerRecord(profile.id, {
     name: p.name,
     description: p.description,
     isPublic: p.isPublic,
+    iconUrl,
+    // The title-fan template needs a title to wire into its channels.
+    template: template === "title_fan" && !titleId ? "general" : template,
+    titleId,
   });
   revalidatePath("/servers");
   redirect(`/servers/${slug}`);
+}
+
+/** Invite a member by @username — delivers the server's invite link as a DM. */
+export async function inviteByUsername(formData: FormData) {
+  const profile = await requireProfile();
+  const serverId = formData.get("serverId") as string;
+  const slug = formData.get("slug") as string;
+  const username = ((formData.get("username") as string) || "").trim().replace(/^@/, "");
+  if (!serverId || !username) redirect(`/servers/${slug}`);
+
+  const supabase = await createSupabaseServerClient();
+  // Caller must be a member of the server.
+  const { data: me } = await supabase
+    .from("server_members")
+    .select("user_id")
+    .eq("server_id", serverId)
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  if (!me) redirect(`/servers/${slug}`);
+
+  const { data: target } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
+  const targetId = (target as { id: string } | null)?.id;
+  if (!targetId || targetId === profile.id) redirect(`/servers/${slug}?invite=nouser`);
+
+  const { data: server } = await supabase.from("servers").select("name").eq("id", serverId).maybeSingle();
+  const code = await getOrCreatePrimaryInvite(serverId, profile.id);
+  const link = `${SITE_URL}/invite/${code}`;
+
+  // Find or create the 1:1 conversation, then drop the invite in as a message.
+  const { data: mine } = await supabase
+    .from("conversation_participants")
+    .select("conversation_id")
+    .eq("user_id", profile.id);
+  const myConvs = (mine ?? []).map((r) => (r as { conversation_id: string }).conversation_id);
+  let convId: string | null = null;
+  if (myConvs.length) {
+    const { data: shared } = await supabase
+      .from("conversation_participants")
+      .select("conversation_id")
+      .eq("user_id", targetId)
+      .in("conversation_id", myConvs)
+      .limit(1)
+      .maybeSingle();
+    convId = (shared as { conversation_id: string } | null)?.conversation_id ?? null;
+  }
+  if (!convId) {
+    const newId = crypto.randomUUID();
+    const { error } = await supabase.from("conversations").insert({ id: newId });
+    if (!error) {
+      await supabase.from("conversation_participants").insert([
+        { conversation_id: newId, user_id: profile.id },
+        { conversation_id: newId, user_id: targetId },
+      ]);
+      convId = newId;
+    }
+  }
+  if (convId) {
+    await supabase.from("messages").insert({
+      conversation_id: convId,
+      sender_id: profile.id,
+      body: `Come join **${(server as { name: string } | null)?.name ?? "my server"}** on Mystical Universe: ${link}`,
+    });
+  }
+  redirect(`/servers/${slug}?invite=sent`);
 }
 
 export async function updateServer(formData: FormData) {
@@ -75,12 +151,65 @@ const ChannelSchema = z.object({
   topic: z.string().max(1000).optional(),
 });
 
+export type ChannelTitleHit =
+  | { source: "local"; id: string; name: string; poster_url: string | null; year: string | null }
+  | { source: "tmdb"; tmdbId: number; mediaType: "movie" | "tv"; name: string; poster_url: string | null; year: string | null };
+
+/**
+ * Typeahead for binding a channel to a title. Returns titles already in the
+ * library (instant) plus TMDB matches not yet imported (imported on pick), so
+ * any movie/show is bindable — not just ones already in the library.
+ */
+export async function searchChannelTitles(query: string): Promise<ChannelTitleHit[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("titles")
+    .select("id, name, poster_url, release_date, tmdb_id")
+    .ilike("name", `%${q}%`)
+    .order("release_date", { ascending: false, nullsFirst: false })
+    .limit(8);
+  const local = (data ?? []) as { id: string; name: string; poster_url: string | null; release_date: string | null; tmdb_id: number | null }[];
+  const have = new Set(local.map((l) => l.tmdb_id).filter(Boolean) as number[]);
+  const localHits: ChannelTitleHit[] = local.map((l) => ({
+    source: "local",
+    id: l.id,
+    name: l.name,
+    poster_url: l.poster_url,
+    year: l.release_date ? l.release_date.slice(0, 4) : null,
+  }));
+
+  let tmdbHits: ChannelTitleHit[] = [];
+  try {
+    const results = await searchTmdb(q);
+    tmdbHits = results
+      .filter((r) => !have.has(r.tmdbId))
+      .slice(0, 8)
+      .map((r) => ({
+        source: "tmdb",
+        tmdbId: r.tmdbId,
+        mediaType: r.mediaType,
+        name: r.name,
+        poster_url: r.posterUrl,
+        year: r.year != null ? String(r.year) : null,
+      }));
+  } catch {
+    // TMDB is best-effort; local results still work if it's unavailable.
+  }
+
+  return [...localHits, ...tmdbHits];
+}
+
 export async function createChannel(formData: FormData) {
   const profile = await requireProfile();
   const serverId = formData.get("serverId") as string;
   const slug = formData.get("slug") as string;
   const categoryId = (formData.get("categoryId") as string) || null;
+  const titleId = (formData.get("titleId") as string) || null;
   const isPrivate = formData.get("isPrivate") === "on" || formData.get("isPrivate") === "true";
+  // Spoiler gating only applies to title-bound channels.
+  const spoilerGated = !!titleId && (formData.get("spoilerGated") === "on" || formData.get("spoilerGated") === "true");
   const p = ChannelSchema.parse({
     name: formData.get("name"),
     kind: formData.get("kind") || "text",
@@ -96,6 +225,8 @@ export async function createChannel(formData: FormData) {
       kind: p.kind,
       topic: p.topic || null,
       is_private: isPrivate,
+      title_id: titleId,
+      spoiler_gated: spoilerGated,
     })
     .select("id")
     .single();
@@ -266,6 +397,31 @@ export async function markChannelRead(channelId: string) {
     );
 }
 
+/** Pin/unpin a message — managers only (verified here, applied via admin). */
+export async function togglePinMessage(formData: FormData) {
+  const profile = await requireProfile();
+  const id = formData.get("id") as string;
+  const channelId = formData.get("channelId") as string;
+  if (!id || !channelId) return;
+  const supabase = await createSupabaseServerClient();
+  const { data: ch } = await supabase.from("channels").select("server_id").eq("id", channelId).maybeSingle();
+  if (!ch) return;
+  const { data: mem } = await supabase
+    .from("server_members")
+    .select("role")
+    .eq("server_id", ch.server_id)
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  const role = (mem as { role: ServerRole } | null)?.role;
+  if (role !== "owner" && role !== "admin") return;
+  const admin = createSupabaseAdminClient();
+  const { data: msg } = await admin.from("channel_messages").select("pinned_at").eq("id", id).maybeSingle();
+  await admin
+    .from("channel_messages")
+    .update({ pinned_at: (msg as { pinned_at: string | null } | null)?.pinned_at ? null : new Date().toISOString() })
+    .eq("id", id);
+}
+
 export async function deleteChannelMessage(formData: FormData) {
   await requireProfile();
   const id = formData.get("id") as string;
@@ -326,6 +482,78 @@ export async function kickMember(formData: FormData) {
   await supabase.from("server_members").delete().eq("server_id", serverId).eq("user_id", userId).neq("role", "owner");
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
+}
+
+// ----- Roles ---------------------------------------------------------------
+
+export async function createRole(formData: FormData) {
+  await requireProfile();
+  const serverId = formData.get("serverId") as string;
+  const slug = formData.get("slug") as string;
+  const name = ((formData.get("name") as string) || "").trim().slice(0, 50);
+  const color = ((formData.get("color") as string) || "").trim() || null;
+  const unlockTitleId = (formData.get("titleId") as string) || null;
+  if (!serverId || !name) redirect(`/servers/${slug}/settings`);
+  const supabase = await createSupabaseServerClient();
+  // RLS ("manage roles") enforces that only owners/admins can insert.
+  await supabase.from("server_roles").insert({ server_id: serverId, name, color, unlock_title_id: unlockTitleId });
+  revalidatePath(`/servers/${slug}/settings`);
+  redirect(`/servers/${slug}/settings`);
+}
+
+export async function deleteRole(formData: FormData) {
+  await requireProfile();
+  const id = formData.get("id") as string;
+  const slug = formData.get("slug") as string;
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("server_roles").delete().eq("id", id);
+  revalidatePath(`/servers/${slug}/settings`);
+  redirect(`/servers/${slug}/settings`);
+}
+
+export async function assignRole(formData: FormData) {
+  await requireProfile();
+  const serverId = formData.get("serverId") as string;
+  const slug = formData.get("slug") as string;
+  const roleId = formData.get("roleId") as string;
+  const userId = formData.get("userId") as string;
+  if (!serverId || !roleId || !userId) redirect(`/servers/${slug}`);
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("member_roles").upsert(
+    { server_id: serverId, role_id: roleId, user_id: userId },
+    { onConflict: "role_id,user_id" },
+  );
+  revalidatePath(`/servers/${slug}`);
+  redirect(`/servers/${slug}`);
+}
+
+export async function unassignRole(formData: FormData) {
+  await requireProfile();
+  const slug = formData.get("slug") as string;
+  const roleId = formData.get("roleId") as string;
+  const userId = formData.get("userId") as string;
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("member_roles").delete().eq("role_id", roleId).eq("user_id", userId);
+  revalidatePath(`/servers/${slug}`);
+  redirect(`/servers/${slug}`);
+}
+
+/** Toggle whether a role gates access to a channel. */
+export async function toggleChannelGate(formData: FormData) {
+  await requireProfile();
+  const channelId = formData.get("channelId") as string;
+  const slug = formData.get("slug") as string;
+  const roleId = formData.get("roleId") as string;
+  const on = formData.get("on") === "true";
+  if (!channelId || !roleId) redirect(`/servers/${slug}`);
+  const supabase = await createSupabaseServerClient();
+  if (on) {
+    await supabase.from("channel_role_gates").upsert({ channel_id: channelId, role_id: roleId }, { onConflict: "channel_id,role_id" });
+  } else {
+    await supabase.from("channel_role_gates").delete().eq("channel_id", channelId).eq("role_id", roleId);
+  }
+  revalidatePath(`/servers/${slug}/${channelId}`);
+  redirect(`/servers/${slug}/${channelId}`);
 }
 
 // ----- Invites -------------------------------------------------------------

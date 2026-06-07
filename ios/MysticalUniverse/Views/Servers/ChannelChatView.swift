@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import Combine
 import Supabase
+import UIKit
 
 private let CHANNEL_EMOJIS = ["👍", "❤️", "😂", "🔥", "🎉", "😮"]
 
@@ -24,22 +25,64 @@ struct ChannelChatView: View {
     @State private var typingBroadcast = BroadcastChannel()
     @State private var typers: [String: Date] = [:]
     @State private var lastTypingSent = Date.distantPast
+    @State private var boundTitle: Title?
+    @State private var watched = false
+    @State private var watchCount = 0
+    @State private var roles: [CustomRole] = []
+    @State private var gateRoleIds: [UUID] = []
+    @State private var showChannelMembers = false
+
+    private var spoilerLocked: Bool { channel.spoilerGated && channel.titleId != nil && !watched && !canModerate }
+    private var pinnedMessages: [ChannelMessage] { messages.filter { $0.pinnedAt != nil } }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(messages) { m in row(m).id(m.id) }
+        VStack(spacing: 0) {
+            if let boundTitle {
+                ChannelTitleBanner(title: boundTitle, watched: watched, watchCount: watchCount) {
+                    Task { await toggleWatched() }
                 }
-                .padding(16)
             }
-            .onChange(of: messages.count) { _, _ in
-                if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            if spoilerLocked {
+                spoilerGate
+            } else {
+                if !pinnedMessages.isEmpty { pinnedBar }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(messages) { m in row(m).id(m.id) }
+                        }
+                        .padding(16)
+                    }
+                    .onChange(of: messages.count) { _, _ in
+                        if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                    }
+                }
             }
         }
-        .safeAreaInset(edge: .bottom) { composer }
+        .safeAreaInset(edge: .bottom) { if !spoilerLocked { composer } }
         .appBackground()
         .navigationTitle("#\(channel.name)").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if canModerate {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if channel.isPrivate {
+                            Button { showChannelMembers = true } label: { Label("Channel access", systemImage: "lock") }
+                        }
+                        if !roles.isEmpty {
+                            Menu("Restrict by role") {
+                                ForEach(roles) { r in
+                                    Button { Task { await toggleGate(r) } } label: {
+                                        Label(r.name, systemImage: gateRoleIds.contains(r.id) ? "checkmark" : "circle")
+                                    }
+                                }
+                            }
+                        }
+                    } label: { Image(systemName: "slider.horizontal.3") }
+                }
+            }
+        }
+        .sheet(isPresented: $showChannelMembers) { ChannelMembersSheet(channel: channel) }
         .task { await load() }
         .onAppear {
             rt.start(table: "channel_messages", filter: "channel_id=eq.\(channel.id.uuidString)") { Task { await loadMessages() } }
@@ -115,6 +158,11 @@ struct ChannelChatView: View {
                 ForEach(CHANNEL_EMOJIS, id: \.self) { e in Button(e) { Task { await react(m, e) } } }
             }
             Button { replyTarget = m } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+            if canModerate {
+                Button { Task { await pin(m) } } label: {
+                    Label(m.pinnedAt == nil ? "Pin" : "Unpin", systemImage: "pin")
+                }
+            }
             if m.senderId == auth.userId {
                 Button { editTarget = m; editText = m.body; showEdit = true } label: { Label("Edit", systemImage: "pencil") }
             }
@@ -161,7 +209,63 @@ struct ChannelChatView: View {
 
     // MARK: Data
 
-    private func load() async { await loadMessages(); await loadReactions() }
+    private func load() async {
+        await loadMessages(); await loadReactions()
+        if let uid = auth.userId { try? await ServerService.markChannelRead(channelId: channel.id, userId: uid) }
+        if canModerate {
+            roles = (try? await ServerService.roles(serverId: channel.serverId)) ?? []
+            gateRoleIds = (try? await ServerService.channelGateRoleIds(channelId: channel.id)) ?? []
+        }
+        if let tid = channel.titleId {
+            boundTitle = try? await ServerService.titleById(tid)
+            watchCount = (try? await ServerService.watchCount(titleId: tid)) ?? 0
+            if let uid = auth.userId { watched = (try? await ServerService.isWatched(titleId: tid, userId: uid)) ?? false }
+        }
+    }
+    private func toggleWatched() async {
+        guard let tid = channel.titleId, let uid = auth.userId else { return }
+        try? await ServerService.setWatched(titleId: tid, userId: uid, watched: !watched)
+        watched.toggle()
+        watchCount = (try? await ServerService.watchCount(titleId: tid)) ?? watchCount
+    }
+    private func pin(_ m: ChannelMessage) async {
+        try? await ServerService.setPinned(channelId: channel.id, messageId: m.id, pinned: m.pinnedAt == nil)
+        await loadMessages()
+    }
+    private func toggleGate(_ r: CustomRole) async {
+        let on = !gateRoleIds.contains(r.id)
+        try? await ServerService.toggleGate(channelId: channel.id, roleId: r.id, on: on)
+        gateRoleIds = (try? await ServerService.channelGateRoleIds(channelId: channel.id)) ?? gateRoleIds
+    }
+
+    private var pinnedBar: some View {
+        DisclosureGroup {
+            ForEach(pinnedMessages) { m in
+                HStack(spacing: 6) {
+                    Text(m.sender?.displayName ?? "Someone").font(Theme.body(11, .semibold)).foregroundStyle(Theme.snow)
+                    Text(m.body.isEmpty ? "📷 image" : m.body).font(Theme.body(11)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer()
+                }
+            }
+        } label: {
+            Text("📌 \(pinnedMessages.count) pinned").font(Theme.body(12, .semibold)).foregroundStyle(Theme.muted)
+        }
+        .tint(Theme.muted)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .background(Theme.panel.opacity(0.6))
+    }
+
+    private var spoilerGate: some View {
+        VStack(spacing: 10) {
+            Spacer()
+            Text("🤫").font(.system(size: 44))
+            Text("Spoilers ahead").font(Theme.body(17, .semibold)).foregroundStyle(Theme.snow)
+            Text("This channel discusses spoilers for \(boundTitle?.name ?? "this title"). Mark it watched (in the banner above) to unlock the conversation.")
+                .font(Theme.body(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 32)
+            Spacer()
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private func loadMessages() async { messages = (try? await ServerService.messages(channelId: channel.id)) ?? [] }
     private func loadReactions() async { reactions = (try? await ServerService.reactions(channelId: channel.id)) ?? [] }
 
@@ -232,6 +336,9 @@ struct CreateChannelSheet: View {
     let onDone: () async -> Void
     @State private var name = ""
     @State private var kind: ChannelKind = .text
+    @State private var isPrivate = false
+    @State private var spoiler = false
+    @State private var picked: PickedTitle?
 
     var body: some View {
         NavigationStack {
@@ -241,6 +348,13 @@ struct CreateChannelSheet: View {
                 Picker("Type", selection: $kind) {
                     Text("Text").tag(ChannelKind.text); Text("Voice").tag(ChannelKind.voice)
                 }.listRowBackground(Theme.panel)
+                Section("Link a title (optional)") {
+                    TitlePicker(picked: $picked).listRowBackground(Theme.panel)
+                    if picked != nil {
+                        Toggle("Spoiler-gated — hidden until watched", isOn: $spoiler).listRowBackground(Theme.panel)
+                    }
+                }
+                Toggle("Private channel", isOn: $isPrivate).listRowBackground(Theme.panel)
             }
             .scrollContentBackground(.hidden).appBackground()
             .navigationTitle("New channel").navigationBarTitleDisplayMode(.inline)
@@ -253,7 +367,8 @@ struct CreateChannelSheet: View {
         }
     }
     private func create() async {
-        try? await ServerService.createChannel(serverId: serverId, name: name, kind: kind)
+        try? await ServerService.createChannel(serverId: serverId, name: name, kind: kind,
+                                               isPrivate: isPrivate, titleId: picked?.id, spoilerGated: spoiler)
         await onDone(); dismiss()
     }
 }
@@ -266,7 +381,14 @@ struct MembersSheet: View {
     @State private var members: [ServerMemberRow] = []
     @State private var presence = PresenceChannel()
     @State private var online: Set<String> = []
+    @State private var roles: [CustomRole] = []
+    @State private var roleLinks: [MemberRoleLink] = []
     private var canManage: Bool { myRole == .owner || myRole == .admin }
+
+    private func rolesFor(_ userId: UUID) -> [CustomRole] {
+        let ids = Set(roleLinks.filter { $0.userId == userId }.map { $0.roleId })
+        return roles.filter { ids.contains($0.id) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -283,6 +405,19 @@ struct MembersSheet: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.profile?.displayName ?? "Unknown").foregroundStyle(Theme.snow)
                             Text(m.role.rawValue).font(Theme.body(11)).foregroundStyle(Theme.muted)
+                            if let pid = m.profile?.id {
+                                let badges = rolesFor(pid)
+                                if !badges.isEmpty {
+                                    HStack(spacing: 4) {
+                                        ForEach(badges) { r in
+                                            Text(r.name).font(Theme.body(9))
+                                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                                .background(Color(hexString: r.color).opacity(0.18), in: Capsule())
+                                                .foregroundStyle(Color(hexString: r.color))
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Spacer()
                         if canManage, m.role != .owner, let pid = m.profile?.id {
@@ -292,6 +427,16 @@ struct MembersSheet: View {
                                         try? await ServerService.setRole(serverId: server.id, userId: pid,
                                                                          role: m.role == .admin ? .member : .admin)
                                         await load()
+                                    }
+                                }
+                                if !roles.isEmpty {
+                                    Menu("Roles") {
+                                        ForEach(roles) { r in
+                                            let has = rolesFor(pid).contains(r)
+                                            Button { Task { await toggleRole(r, pid, has) } } label: {
+                                                Label(r.name, systemImage: has ? "checkmark" : "circle")
+                                            }
+                                        }
                                     }
                                 }
                                 Button("Kick", role: .destructive) {
@@ -315,7 +460,16 @@ struct MembersSheet: View {
             .onDisappear { presence.stop() }
         }
     }
-    private func load() async { members = (try? await ServerService.members(serverId: server.id)) ?? [] }
+    private func load() async {
+        members = (try? await ServerService.members(serverId: server.id)) ?? []
+        roles = (try? await ServerService.roles(serverId: server.id)) ?? []
+        roleLinks = (try? await ServerService.memberRoleLinks(serverId: server.id)) ?? []
+    }
+    private func toggleRole(_ r: CustomRole, _ userId: UUID, _ has: Bool) async {
+        if has { try? await ServerService.unassignRole(roleId: r.id, userId: userId) }
+        else { try? await ServerService.assignRole(serverId: server.id, roleId: r.id, userId: userId) }
+        await load()
+    }
 }
 
 struct InvitesSheet: View {
@@ -323,36 +477,77 @@ struct InvitesSheet: View {
     @Environment(\.dismiss) private var dismiss
     let server: Server
     @State private var invites: [ServerInvite] = []
+    @State private var primaryCode = ""
+    @State private var username = ""
+    @State private var note: String?
+
+    private var base: String {
+        let s = Config.apiBaseURL.absoluteString
+        return s.hasSuffix("/") ? String(s.dropLast()) : s
+    }
+    private func link(_ code: String) -> String { "\(base)/invite/\(code)" }
+    private var custom: [ServerInvite] { invites.filter { !$0.isPrimary } }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Button("Create invite") { Task { await create() } }.listRowBackground(Theme.panel)
-                }
-                Section("Active invites") {
-                    if invites.isEmpty { Text("None yet.").foregroundStyle(Theme.muted).listRowBackground(Theme.panel) }
-                    ForEach(invites) { inv in
+                if !primaryCode.isEmpty {
+                    Section("Permanent link") {
                         HStack {
-                            Text(inv.code).font(Theme.body(14)).foregroundStyle(Theme.accentBright)
+                            Text(link(primaryCode)).font(Theme.body(12)).foregroundStyle(Theme.accentBright).lineLimit(1)
                             Spacer()
-                            Button {
-                                Task { try? await ServerService.deleteInvite(code: inv.code); await load() }
-                            } label: { Image(systemName: "trash").foregroundStyle(Theme.muted) }
+                            Button("Copy") { UIPasteboard.general.string = link(primaryCode); note = "Copied!" }
+                                .font(Theme.body(12))
+                        }.listRowBackground(Theme.panel)
+                    }
+                }
+                Section("Invite by username") {
+                    HStack {
+                        TextField("@username", text: $username).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        Button("Send") { Task { await inviteUser() } }.disabled(username.isEmpty)
+                    }.listRowBackground(Theme.panel)
+                    if let note { Text(note).font(Theme.body(11)).foregroundStyle(Theme.muted).listRowBackground(Theme.panel) }
+                }
+                Section("Custom invites") {
+                    HStack(spacing: 8) {
+                        Button("7 days") { Task { await create(expiresDays: 7, maxUses: nil) } }
+                        Button("Single use") { Task { await create(expiresDays: nil, maxUses: 1) } }
+                        Button("No limit") { Task { await create(expiresDays: nil, maxUses: nil) } }
+                    }.font(Theme.body(12)).listRowBackground(Theme.panel)
+                    if custom.isEmpty { Text("None yet.").foregroundStyle(Theme.muted).listRowBackground(Theme.panel) }
+                    ForEach(custom) { inv in
+                        HStack {
+                            Text(inv.code).font(Theme.body(13)).foregroundStyle(Theme.accentBright)
+                            Text("\(inv.uses)\(inv.maxUses.map { "/\($0)" } ?? "") used").font(Theme.body(11)).foregroundStyle(Theme.muted)
+                            Spacer()
+                            Button { UIPasteboard.general.string = link(inv.code); note = "Copied!" } label: { Image(systemName: "doc.on.doc").foregroundStyle(Theme.muted) }
+                            Button { Task { try? await ServerService.deleteInvite(code: inv.code); await load() } } label: { Image(systemName: "trash").foregroundStyle(Theme.muted) }
                         }.listRowBackground(Theme.panel)
                     }
                 }
             }
             .scrollContentBackground(.hidden).appBackground()
-            .navigationTitle("Invites").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Invite people").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await load() }
         }
     }
-    private func load() async { invites = (try? await ServerService.invites(serverId: server.id)) ?? [] }
-    private func create() async {
+    private func load() async {
+        invites = (try? await ServerService.invites(serverId: server.id)) ?? []
+        if let uid = auth.userId { primaryCode = (try? await ServerService.ensurePrimaryInvite(serverId: server.id, userId: uid)) ?? "" }
+        if !primaryCode.isEmpty, !invites.contains(where: { $0.isPrimary }) {
+            invites = (try? await ServerService.invites(serverId: server.id)) ?? invites
+        }
+    }
+    private func create(expiresDays: Int?, maxUses: Int?) async {
         guard let uid = auth.userId else { return }
-        try? await ServerService.createInvite(serverId: server.id, createdBy: uid, expiresDays: nil, maxUses: nil)
+        try? await ServerService.createInvite(serverId: server.id, createdBy: uid, expiresDays: expiresDays, maxUses: maxUses)
         await load()
+    }
+    private func inviteUser() async {
+        guard let uid = auth.userId else { return }
+        let ok = (try? await ServerService.inviteByUsername(serverId: server.id, fromUserId: uid, username: username, serverName: server.name)) ?? false
+        note = ok ? "Invite sent — it's in their messages." : "Couldn't find that user."
+        username = ""
     }
 }

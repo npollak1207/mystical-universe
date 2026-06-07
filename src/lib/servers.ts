@@ -9,6 +9,7 @@ import type {
   Channel,
   ChannelMessage,
   ServerRole,
+  ServerRoleDef,
   Profile,
   ServerInvite,
 } from "@/lib/database.types";
@@ -48,16 +49,34 @@ export async function getMyServers(userId: string): Promise<ServerSummary[]> {
     }));
 }
 
-/** Public servers for discovery (RLS already exposes is_public rows). */
-export async function getPublicServers(limit = 50): Promise<Server[]> {
+/** Public servers for discovery (RLS already exposes is_public rows). Optional
+ * name search powers the discovery search box. */
+export async function getPublicServers(limit = 50, query?: string): Promise<Server[]> {
+  const supabase = await createSupabaseServerClient();
+  let q = supabase.from("servers").select("*").eq("is_public", true);
+  if (query && query.trim().length >= 2) q = q.ilike("name", `%${query.trim()}%`);
+  const { data } = await q.order("created_at", { ascending: false }).limit(limit);
+  return (data as Server[]) ?? [];
+}
+
+/** Public servers that have a channel bound to a title — "communities about this
+ * title", surfaced on the title page. RLS hides private servers automatically. */
+export async function getServersForTitle(titleId: string): Promise<Pick<Server, "id" | "slug" | "name" | "icon_url" | "description">[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
-    .from("servers")
-    .select("*")
-    .eq("is_public", true)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  return (data as Server[]) ?? [];
+    .from("channels")
+    .select("server:servers!inner(id, slug, name, icon_url, description, is_public)")
+    .eq("title_id", titleId);
+  const rows = (data ?? []) as unknown as { server: (Server & { is_public: boolean }) | null }[];
+  const seen = new Set<string>();
+  const out: Pick<Server, "id" | "slug" | "name" | "icon_url" | "description">[] = [];
+  for (const r of rows) {
+    const s = r.server;
+    if (!s || !s.is_public || seen.has(s.id)) continue;
+    seen.add(s.id);
+    out.push({ id: s.id, slug: s.slug, name: s.name, icon_url: s.icon_url, description: s.description });
+  }
+  return out;
 }
 
 export async function getServerBySlug(slug: string): Promise<Server | null> {
@@ -87,6 +106,32 @@ export async function getServerCategories(serverId: string): Promise<import("@/l
     .order("position", { ascending: true })
     .order("name", { ascending: true });
   return (data as import("@/lib/database.types").ChannelCategory[]) ?? [];
+}
+
+/** Custom roles defined on a server, top of the list first. */
+export async function getServerRoles(serverId: string): Promise<ServerRoleDef[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("server_roles")
+    .select("*")
+    .eq("server_id", serverId)
+    .order("position", { ascending: false })
+    .order("created_at", { ascending: true });
+  return (data as ServerRoleDef[]) ?? [];
+}
+
+/** Role assignments for a server: user_id → role_id. */
+export async function getMemberRoleLinks(serverId: string): Promise<{ user_id: string; role_id: string }[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("member_roles").select("user_id, role_id").eq("server_id", serverId);
+  return (data as { user_id: string; role_id: string }[]) ?? [];
+}
+
+/** Role ids that gate a given channel (empty = open to all who can see it). */
+export async function getChannelGateRoleIds(channelId: string): Promise<string[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("channel_role_gates").select("role_id").eq("channel_id", channelId);
+  return ((data ?? []) as { role_id: string }[]).map((r) => r.role_id);
 }
 
 export async function getServerChannels(serverId: string): Promise<Channel[]> {

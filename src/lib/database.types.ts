@@ -208,6 +208,7 @@ export interface ServerMember {
   user_id: string;
   role: ServerRole;
   joined_at: string;
+  via_code: string | null;
 }
 
 export interface ChannelCategory {
@@ -226,6 +227,8 @@ export interface Channel {
   topic: string | null;
   position: number;
   is_private: boolean;
+  title_id: string | null;
+  spoiler_gated: boolean;
   created_at: string;
 }
 
@@ -237,6 +240,7 @@ export interface ChannelMessage {
   image_url: string | null;
   reply_to_id: string | null;
   edited_at: string | null;
+  pinned_at: string | null;
   created_at: string;
 }
 
@@ -255,6 +259,18 @@ export interface ServerInvite {
   expires_at: string | null;
   max_uses: number | null;
   uses: number;
+  is_primary: boolean;
+  created_at: string;
+}
+
+/** A custom, colored server role (optionally auto-unlocked by a watched title). */
+export interface ServerRoleDef {
+  id: string;
+  server_id: string;
+  name: string;
+  color: string | null;
+  position: number;
+  unlock_title_id: string | null;
   created_at: string;
 }
 

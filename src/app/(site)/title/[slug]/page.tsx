@@ -4,6 +4,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getTitleBySlug, getArticlesByTitle, getSimilarTitles } from "@/lib/queries";
+import { getServersForTitle } from "@/lib/servers";
 import { getCurrentProfile } from "@/lib/dal";
 import { getTitleRatingSummary, isWatched, getUserLists, getTitlePosts, getTitleRatingHistogram } from "@/lib/social";
 import { PostComposer } from "@/components/post-composer";
@@ -96,7 +97,7 @@ async function TitleView({ slug }: { slug: string }) {
 
   const profile = await getCurrentProfile();
   const mediaType = title.kind === "tv" ? "tv" : "movie";
-  const [articles, ratingSummary, watched, lists, posts, histogram, similar, extras, recs] = await Promise.all([
+  const [articles, ratingSummary, watched, lists, posts, histogram, similar, extras, recs, communities] = await Promise.all([
     getArticlesByTitle(title.id, 30),
     getTitleRatingSummary(title.id, profile?.id ?? null),
     isWatched(title.id, profile?.id ?? null),
@@ -106,6 +107,7 @@ async function TitleView({ slug }: { slug: string }) {
     getSimilarTitles(title.kind, title.id, 6),
     title.tmdb_id ? getTitleExtras(title.tmdb_id, mediaType) : Promise.resolve(null),
     title.tmdb_id ? recommendationsTmdb(title.tmdb_id, mediaType) : Promise.resolve([]),
+    getServersForTitle(title.id),
   ]);
   const maxBucket = Math.max(1, ...histogram);
   const providers = extras?.providers;
@@ -311,6 +313,32 @@ async function TitleView({ slug }: { slug: string }) {
           </div>
         )}
       </section>
+
+      {communities.length > 0 && (
+        <section>
+          <SectionHeader title="Communities" />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {communities.map((s) => (
+              <Link
+                key={s.id}
+                href={`/servers/${s.slug}`}
+                className="flex items-center gap-3 rounded-xl border border-line bg-panel p-3 hover:border-accent/50"
+              >
+                <div
+                  className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-panel2 bg-cover bg-center text-sm font-bold text-snow"
+                  style={s.icon_url ? { backgroundImage: `url(${s.icon_url})` } : undefined}
+                >
+                  {!s.icon_url && s.name.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-snow">{s.name}</p>
+                  {s.description && <p className="truncate text-xs text-muted">{s.description}</p>}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <SectionHeader title="Discussion" />

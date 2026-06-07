@@ -158,10 +158,17 @@ enum WebAPI {
     struct CreatedServer: Decodable { let slug: String }
 
     @discardableResult
-    static func createServer(name: String, description: String?, isPublic: Bool) async throws -> CreatedServer {
-        struct Body: Encodable { let name: String; let description: String?; let isPublic: Bool }
+    static func createServer(
+        name: String, description: String?, isPublic: Bool,
+        iconUrl: String? = nil, template: String = "general", titleId: UUID? = nil
+    ) async throws -> CreatedServer {
+        struct Body: Encodable {
+            let name: String; let description: String?; let isPublic: Bool
+            let iconUrl: String?; let template: String; let titleId: String?
+        }
         let data = try await request("api/m/servers", method: "POST",
-            body: Body(name: name, description: description, isPublic: isPublic))
+            body: Body(name: name, description: description, isPublic: isPublic,
+                       iconUrl: iconUrl, template: template, titleId: titleId?.uuidString))
         return try JSONDecoder().decode(CreatedServer.self, from: data)
     }
 
@@ -171,6 +178,14 @@ enum WebAPI {
         struct Resp: Decodable { let slug: String }
         let data = try await request("api/m/servers/accept-invite", method: "POST", body: Body(code: code))
         return try JSONDecoder().decode(Resp.self, from: data).slug
+    }
+
+    /// Pin/unpin a channel message. Goes server-side because pinning requires
+    /// manager rights the message-row RLS (sender-only) doesn't grant.
+    static func pinChannelMessage(channelId: UUID, messageId: UUID, pinned: Bool) async throws {
+        struct Body: Encodable { let channelId: String; let messageId: String; let pinned: Bool }
+        _ = try await request("api/m/channels/pin", method: "POST",
+            body: Body(channelId: channelId.uuidString, messageId: messageId.uuidString, pinned: pinned))
     }
 
     // MARK: Voice (LiveKit token)

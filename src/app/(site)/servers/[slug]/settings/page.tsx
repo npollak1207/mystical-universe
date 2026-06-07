@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile } from "@/lib/dal";
-import { getMyServers, getServerBySlug, getMyRole } from "@/lib/servers";
-import { updateServer, deleteServer } from "@/lib/actions/servers";
+import { getMyServers, getServerBySlug, getMyRole, getServerRoles } from "@/lib/servers";
+import { updateServer, deleteServer, createRole, deleteRole } from "@/lib/actions/servers";
 import { ServerRail } from "@/components/servers/server-rail";
 import { ServerIconField } from "@/components/servers/server-icon-field";
+import { ChannelTitlePicker } from "@/components/servers/channel-title-picker";
 import { DeleteButton } from "@/components/delete-button";
 
 export const unstable_instant = false;
@@ -21,7 +22,7 @@ export default async function ServerSettingsPage({ params }: { params: Promise<{
 
   const role = await getMyRole(server.id, profile.id);
   if (role !== "owner" && role !== "admin") redirect(`/servers/${slug}`);
-  const mine = await getMyServers(profile.id);
+  const [mine, roles] = await Promise.all([getMyServers(profile.id), getServerRoles(server.id)]);
 
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden">
@@ -51,6 +52,51 @@ export default async function ServerSettingsPage({ params }: { params: Promise<{
             </label>
             <button className="btn-neon px-5 py-2.5 text-sm">Save changes</button>
           </form>
+
+          {/* Roles */}
+          <div className="space-y-4 rounded-2xl border border-line bg-panel p-5">
+            <div>
+              <p className="font-display font-semibold text-snow">Roles</p>
+              <p className="mt-1 text-sm text-muted">
+                Colored badges you assign to members (in the member list). Link a title to make a role an
+                <span className="text-snow"> auto-unlock</span>: anyone who’s watched it satisfies the role for gated channels.
+              </p>
+            </div>
+
+            {roles.length > 0 && (
+              <ul className="space-y-2">
+                {roles.map((r) => (
+                  <li key={r.id} className="flex items-center gap-2 rounded-xl border border-line bg-panel2 px-3 py-2">
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: r.color ?? "#a855f7" }} />
+                    <span className="min-w-0 flex-1 truncate text-sm text-snow">{r.name}</span>
+                    {r.unlock_title_id && <span className="shrink-0 text-[11px] text-muted">🎬 auto-unlock</span>}
+                    <form action={deleteRole}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="slug" value={server.slug} />
+                      <button className="shrink-0 text-muted hover:text-accent-bright" aria-label="Delete role">✕</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <form action={createRole} className="space-y-3 border-t border-line pt-4">
+              <input type="hidden" name="serverId" value={server.id} />
+              <input type="hidden" name="slug" value={server.slug} />
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <label className={label} htmlFor="rolename">New role</label>
+                  <input id="rolename" name="name" required placeholder="Critic, Spoiler-cleared…" className={inp} />
+                </div>
+                <input type="color" name="color" defaultValue="#a855f7" className="h-11 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-panel2" aria-label="Role color" />
+              </div>
+              <div>
+                <span className={label}>Auto-unlock title (optional)</span>
+                <ChannelTitlePicker />
+              </div>
+              <button className="btn-neon px-5 py-2.5 text-sm">Add role</button>
+            </form>
+          </div>
 
           {role === "owner" && (
             <div className="rounded-2xl border border-rose-500/30 bg-panel p-5">

@@ -527,6 +527,13 @@ export async function getTitleBySlug(slug: string): Promise<TitleEntity | null> 
   return (data as TitleEntity) ?? null;
 }
 
+/** Fetch a single title by id (used by Title Channels' header). */
+export async function getTitleById(id: string): Promise<TitleEntity | null> {
+  const supabase = createSupabasePublicClient();
+  const { data } = await supabase.from("titles").select("*").eq("id", id).maybeSingle();
+  return (data as TitleEntity) ?? null;
+}
+
 /** "More like this" — other titles of the same kind. */
 export async function getSimilarTitles(
   kind: string,
