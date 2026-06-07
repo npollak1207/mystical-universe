@@ -27,18 +27,18 @@ Both talk to the **same [Supabase](https://supabase.com) project** (Postgres + A
 
 ## Features
 
-### 📰 Editorial & CMS
+### Editorial & CMS
 - **Public magazine** — featured rail, **trending-this-week** (time-windowed view rollup), latest grid, category rails, collections, article reader, and category/tag/title/author pages with sortable search. Cached content with instant client navigation.
 - **Rich article rendering** — themed long-form layout: tables, code, callouts, spoilers, images, YouTube embeds, drop caps, accent/font controls, reading progress, and share.
 - **Studio CMS** — authors/admins write Markdown articles & reviews with a block/slash-command editor, hero images, homepage features, publish/unpublish, soft-delete, **revision history**, inline analytics, and a staff **moderation queue**.
 - **Smart collections** — rule-based collections with AI-assisted rules, live preview, manual overrides, and a sort cron.
 - **YouTube import** — pulls recent uploads from the channel's public RSS feed into draft articles. **No API key required.**
 
-### 🎬 Titles, reviews & discovery
+### Titles, reviews & discovery
 - **TMDB-backed titles** — import movies/shows from TMDB (poster, backdrop, runtime, genres, rating, cast, trailer, providers); browse hubs at `/titles`, `/collections`, `/tags`.
 - **Reviews & ratings** — per-title community **average score**, a 0–10 personal rating, **watched** + **watchlist**, rating histogram, and "where to watch" streaming providers.
 
-### 👥 Social
+### Social
 - **Profiles** — avatar + banner upload, bio, social links, karma, badges; public profile at `/author/[username]`.
 - **Follow & feed** — follow authors, categories, tags, and titles; a personal **Following feed**, plus a post composer (text, images, link unfurls, polls, attached titles, quotes, scheduled posts, reply scope).
 - **Discussions** — threaded comments with editing, Top/New sorting, **@mentions**, upvotes, reporting, and live updates.
@@ -46,7 +46,7 @@ Both talk to the **same [Supabase](https://supabase.com) project** (Postgres + A
 - **Notifications** — replies, mentions, reactions, comment upvotes, new followers, with an unread bell.
 - **Gamification** — karma (via DB triggers) and a community **leaderboard**; a year-in-review **Wrapped** screen.
 
-### 🛡️ Communities — Discord-style servers
+### Communities — Discord-style servers
 A full community layer that lives alongside the editorial site and is **woven into the movie/TV domain** rather than a generic chat clone.
 
 - **Servers** — create from **templates** (General · Watch club · Review crew · **Title fan**), upload an icon, public or private, discover public servers by **name search** or by title.
@@ -60,10 +60,10 @@ A full community layer that lives alongside the editorial site and is **woven in
 - **Invites** — a permanent copy-link per server, **invite-by-@username** (delivered as a DM), expiry/use presets, per-invite analytics, and a rich invite landing page showing the server, member count, and the titles it discusses.
 - **Watch parties** — schedule a party, RSVP, attendee list, and party chat.
 
-### 🔔 Notifications & push
+### Notifications & push
 - Web in-app notifications, and **APNs** on iOS for alerts plus **VoIP/CallKit** ringing for incoming calls. Notification rows fan out to push via a Supabase database webhook.
 
-### 🔐 Foundations
+### Foundations
 - **Roles & RLS** — `reader` / `author` / `admin`, plus the community role system, all enforced by Postgres **Row Level Security**. Cross-table visibility checks (channel gating, spoiler logic) run through `SECURITY DEFINER` helpers to stay recursion-free.
 
 ---
