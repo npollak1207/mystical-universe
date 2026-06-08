@@ -67,17 +67,20 @@ struct ArticleDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.snow) }
+                    .accessibilityLabel("Share article")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await toggleBookmark() } } label: {
                     Image(systemName: bookmarked ? "bookmark.fill" : "bookmark")
                         .foregroundStyle(bookmarked ? Theme.gold : Theme.snow)
                 }
+                .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark article")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button(role: .destructive) { Task { await report() } } label: { Label("Report article", systemImage: "flag") }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(Theme.snow) }
+                .accessibilityLabel("More options")
             }
         }
         .task { await load() }
@@ -100,6 +103,7 @@ struct ArticleDetailView: View {
     private func bylineContent(_ author: Profile?) -> some View {
         HStack(spacing: 10) {
             Avatar(urlString: author?.avatarURL, name: author?.displayName ?? "?", size: 36)
+                .accessibilityLabel("\(author?.displayName ?? "Author")'s avatar")
             VStack(alignment: .leading, spacing: 2) {
                 Text(author?.displayName ?? "Unknown").font(Theme.body(14, .semibold)).foregroundStyle(Theme.snow)
                 Text("\(article.readingMinutes) min read · \(article.viewCount) views")
@@ -144,6 +148,9 @@ struct ArticleDetailView: View {
                         .foregroundStyle(Theme.snow)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(kind.label) reaction")
+                    .accessibilityValue("\(reactions.counts[kind] ?? 0)")
+                    .accessibilityHint(mine ? "Remove your reaction" : "Add reaction")
                 }
             }
         }
@@ -231,6 +238,7 @@ struct ArticleDetailView: View {
                         .padding(10).background(Theme.brandGradient, in: Circle())
                 }
                 .disabled(submitting || newComment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Post comment")
             }
         }
     }
@@ -331,6 +339,7 @@ struct CommentRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Avatar(urlString: comment.author?.avatarURL, name: comment.author?.displayName ?? "?", size: 32)
+                .accessibilityLabel("\(comment.author?.displayName ?? "User")'s avatar")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(comment.author?.displayName ?? "User").font(Theme.body(13, .semibold)).foregroundStyle(Theme.snow)
@@ -355,6 +364,8 @@ struct CommentRow: View {
                             .foregroundStyle(voted ? Theme.accent : Theme.muted)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(voted ? "Remove upvote" : "Upvote")
+                    .accessibilityValue("\(voteCount) votes")
                     Button("Reply", action: onReply).foregroundStyle(Theme.muted)
                 }
                 .font(Theme.body(12))
@@ -376,5 +387,6 @@ struct CommentRow: View {
         } label: {
             Image(systemName: "ellipsis").font(Theme.body(12)).foregroundStyle(Theme.muted)
         }
+        .accessibilityLabel("Comment options")
     }
 }

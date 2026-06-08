@@ -79,6 +79,7 @@ struct ChannelChatView: View {
                             }
                         }
                     } label: { Image(systemName: "slider.horizontal.3") }
+                    .accessibilityLabel("Channel settings")
                 }
             }
         }
@@ -118,6 +119,7 @@ struct ChannelChatView: View {
         let replied = m.replyToId.flatMap { id in messages.first { $0.id == id } }
         return HStack(alignment: .top, spacing: 10) {
             RemoteImage(urlString: m.sender?.avatarURL).frame(width: 32, height: 32).clipShape(Circle())
+                .accessibilityLabel("\(m.sender?.displayName ?? "Someone")'s avatar")
             VStack(alignment: .leading, spacing: 2) {
                 if let replied {
                     HStack(spacing: 4) {
@@ -146,7 +148,10 @@ struct ChannelChatView: View {
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(c.mine ? Theme.accentSoft : Theme.panel2, in: Capsule())
                                     .foregroundStyle(c.mine ? Theme.accentBright : Theme.muted)
-                            }.buttonStyle(.plain)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(c.emoji) reaction, \(c.count)")
+                            .accessibilityHint(c.mine ? "Remove your reaction" : "Add reaction")
                         }
                     }
                 }
@@ -189,12 +194,14 @@ struct ChannelChatView: View {
                     Text("Replying to \(replyTarget.sender?.displayName ?? "someone")").font(Theme.body(12)).foregroundStyle(Theme.muted)
                     Spacer()
                     Button { self.replyTarget = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }
+                        .accessibilityLabel("Cancel reply")
                 }.padding(.horizontal, 14).padding(.top, 8)
             }
             HStack(spacing: 8) {
                 PhotosPicker(selection: $pickerItem, matching: .images) {
                     Image(systemName: "paperclip").foregroundStyle(Theme.muted).padding(10).background(Theme.panel2, in: Circle())
                 }
+                .accessibilityLabel("Attach image")
                 TextField("Message #\(channel.name)", text: $text, axis: .vertical)
                     .font(Theme.body(15)).foregroundStyle(Theme.snow)
                     .padding(10).background(Theme.panel2, in: RoundedRectangle(cornerRadius: 20))
@@ -202,6 +209,7 @@ struct ChannelChatView: View {
                     Image(systemName: "paperplane.fill").foregroundStyle(.white).padding(10).background(Theme.brandGradient, in: Circle())
                 }
                 .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Send message")
             }
             .padding(12).background(.ultraThinMaterial)
         }

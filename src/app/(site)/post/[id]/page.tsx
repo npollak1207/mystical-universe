@@ -5,7 +5,7 @@ import { getCurrentProfile } from "@/lib/dal";
 import { getPostById, getReplies } from "@/lib/social";
 import { getTitles } from "@/lib/queries";
 import { PostCard } from "@/components/post-card";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 
 export const unstable_instant = false;
 
@@ -42,7 +42,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
       {profile && (
         <div className="mt-3">
-          <PostComposer
+          <PostComposerLazy
             titles={titles.map((t) => ({ id: t.id, name: t.name }))}
             parentId={post.id}
             placeholder={`Reply to ${post.author.display_name}…`}

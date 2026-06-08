@@ -60,6 +60,17 @@ enum ReactionKind: String, Codable, Hashable, CaseIterable {
         case .fire: return "🔥"
         }
     }
+
+    /// Human-readable name for VoiceOver labels.
+    var label: String {
+        switch self {
+        case .like: return "Like"
+        case .love: return "Love"
+        case .mind_blown: return "Mind blown"
+        case .scared: return "Scared"
+        case .fire: return "Fire"
+        }
+    }
 }
 
 enum NotificationKind: String, Codable, Hashable {

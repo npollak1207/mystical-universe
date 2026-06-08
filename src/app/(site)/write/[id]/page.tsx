@@ -4,7 +4,7 @@ import { requireProfile, isStaff } from "@/lib/dal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCategories, getTitles, getAllTags } from "@/lib/queries";
 import { deleteOwnArticle } from "@/lib/actions/articles";
-import { ArticleEditor } from "@/components/article-editor";
+import { ArticleEditorLazy } from "@/components/article-editor-lazy";
 import { DeleteButton } from "@/components/delete-button";
 import type { Article } from "@/lib/database.types";
 
@@ -47,7 +47,7 @@ export default async function EditOwnArticlePage({ params }: { params: Promise<{
           <DeleteButton action={deleteOwnArticle} id={article.id} message="Delete this article? This can’t be undone." />
         </div>
       </div>
-      <ArticleEditor
+      <ArticleEditorLazy
         article={article}
         categories={categories}
         titles={titles}

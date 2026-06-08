@@ -7,7 +7,7 @@ import { getTitleBySlug, getArticlesByTitle, getSimilarTitles } from "@/lib/quer
 import { getServersForTitle } from "@/lib/servers";
 import { getCurrentProfile } from "@/lib/dal";
 import { getTitleRatingSummary, isWatched, getUserLists, getTitlePosts, getTitleRatingHistogram } from "@/lib/social";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 import { TitleDiscussion } from "@/components/title-discussion";
 import { ArticleCard } from "@/components/article-card";
 import { YoutubeEmbed } from "@/components/youtube-embed";
@@ -58,8 +58,7 @@ function ProviderRow({ label, items }: { label: string; items: { name: string; l
         {items.map((p) => (
           <span key={p.name} className="flex items-center gap-1.5 rounded-full border border-line bg-panel2 py-1 pl-1 pr-2.5 text-xs text-[#cdcdd4]" title={p.name}>
             {p.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.logoUrl} alt="" className="h-5 w-5 rounded" />
+              <Image src={p.logoUrl} alt="" width={20} height={20} className="h-5 w-5 rounded" />
             ) : null}
             {p.name}
           </span>
@@ -344,7 +343,7 @@ async function TitleView({ slug }: { slug: string }) {
         <SectionHeader title="Discussion" />
         {profile && (
           <div className="mb-4">
-            <PostComposer
+            <PostComposerLazy
               titles={[]}
               attachTitle={{ id: title.id, name: title.name }}
               episodeMode={title.kind === "tv"}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireProfile, isStaff } from "@/lib/dal";
 import { getCategories, getTitles, getAllTags } from "@/lib/queries";
-import { ArticleEditor } from "@/components/article-editor";
+import { ArticleEditorLazy } from "@/components/article-editor-lazy";
 
 export const metadata: Metadata = { title: "Write" };
 export const unstable_instant = false;
@@ -46,7 +46,7 @@ export default async function WriteNewPage({
         ))}
       </div>
 
-      <ArticleEditor
+      <ArticleEditorLazy
         // Remount when the template changes so its initial body/kind apply.
         key={active}
         article={null}

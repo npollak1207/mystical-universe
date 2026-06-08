@@ -157,6 +157,11 @@ export function SearchBar({
           placeholder="Search anything…"
           aria-label="Search"
           autoComplete="off"
+          role="combobox"
+          aria-expanded={show}
+          aria-controls="search-suggest-list"
+          aria-autocomplete="list"
+          aria-activedescendant={show && active >= 0 ? `search-suggest-opt-${active}` : undefined}
           className="w-full rounded-lg border border-line bg-panel2/60 py-2 pl-9 pr-9 text-sm text-snow placeholder:text-muted/60 focus:border-accent focus:outline-none"
         />
 
@@ -185,7 +190,12 @@ export function SearchBar({
       </form>
 
       {show && (
-        <div className="absolute left-0 right-0 top-full z-[90] mt-2 max-h-80 overflow-y-auto rounded-xl border border-line bg-panel2 p-1 shadow-xl">
+        <div
+          id="search-suggest-list"
+          role="listbox"
+          aria-label="Search suggestions"
+          className="absolute left-0 right-0 top-full z-[90] mt-2 max-h-80 overflow-y-auto rounded-xl border border-line bg-panel2 p-1 shadow-xl"
+        >
           {items.length === 0 ? (
             <p className="px-3 py-2 text-sm text-muted">
               {loading || !data ? "Searching…" : `No matches for “${query}”.`}
@@ -199,6 +209,9 @@ export function SearchBar({
                   {header && <p className="kicker px-2 pb-0.5 pt-1.5">{header}</p>}
                   <Link
                     href={it.href}
+                    id={`search-suggest-opt-${i}`}
+                    role="option"
+                    aria-selected={active === i}
                     onClick={() => go(it.href)}
                     onMouseEnter={() => setActive(i)}
                     className={cn(

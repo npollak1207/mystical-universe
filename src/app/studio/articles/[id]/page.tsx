@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getCategories, getTitles, getAllTags, getStaffProfiles } from "@/lib/queries";
 import { requireRole } from "@/lib/dal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { ArticleEditor } from "@/components/article-editor";
+import { ArticleEditorLazy } from "@/components/article-editor-lazy";
 import { RevisionHistory } from "@/components/studio/revision-history";
 import type { Article, ArticleRevision } from "@/lib/database.types";
 
@@ -58,7 +58,7 @@ export default async function EditArticlePage({
           <span className="text-muted">{article.status}</span>
         </div>
       </div>
-      <ArticleEditor
+      <ArticleEditorLazy
         article={article}
         categories={categories}
         titles={titles}

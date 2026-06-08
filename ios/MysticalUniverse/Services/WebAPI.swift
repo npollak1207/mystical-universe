@@ -7,40 +7,127 @@ import Supabase
 enum WebAPI {
     struct APIError: Error { let message: String }
 
-    private static func accessToken() async -> String? {
-        try? await Supa.client.auth.session.accessToken
+    /// Shared session with sane timeouts. `waitsForConnectivity` lets a request
+    /// park (briefly) instead of failing instantly when the network is flaky.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 30
+        config.waitsForConnectivity = true
+        return URLSession(configuration: config)
+    }()
+
+    private static let maxRetries = 3
+
+    /// Returns a valid access token, attempting a session refresh before giving
+    /// up. `auth.session` already refreshes when expired, but on a transient
+    /// failure (or a session that's just been invalidated) we explicitly try
+    /// `refreshSession()` once more before reporting "not signed in".
+    private static func accessToken(forceRefresh: Bool = false) async -> String? {
+        if !forceRefresh, let token = try? await Supa.client.auth.session.accessToken {
+            return token
+        }
+        if let refreshed = try? await Supa.client.auth.refreshSession() {
+            return refreshed.accessToken
+        }
+        return nil
     }
 
-    private static func request(_ path: String, method: String = "GET", body: Encodable? = nil) async throws -> Data {
-        guard let token = await accessToken() else { throw APIError(message: "Not signed in.") }
-        // Build the URL by string so query strings (?q=…) are preserved —
-        // URL.appendingPathComponent percent-escapes "?" and breaks routing.
+    /// Build the request URL. The `path` may already contain a query string
+    /// (built via `URLComponents` at the call site), so we assemble against the
+    /// base by string — `URL.appendingPathComponent` percent-escapes "?" and
+    /// breaks routing.
+    private static func makeURL(_ path: String) -> URL? {
         let base = Config.apiBaseURL.absoluteString.hasSuffix("/")
             ? String(Config.apiBaseURL.absoluteString.dropLast())
             : Config.apiBaseURL.absoluteString
-        guard let url = URL(string: "\(base)/\(path)") else { throw APIError(message: "Bad URL.") }
-        var req = URLRequest(url: url)
-        req.httpMethod = method
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        if let body {
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONEncoder().encode(AnyEncodable(body))
+        return URL(string: "\(base)/\(path)")
+    }
+
+    /// Append percent-encoded query items to a path. Keeps query construction
+    /// out of string interpolation so special characters (spaces, `&`, `+`,
+    /// unicode) are encoded correctly.
+    private static func pathWithQuery(_ path: String, _ items: [URLQueryItem]) -> String {
+        var components = URLComponents()
+        components.queryItems = items
+        let qs = components.percentEncodedQuery ?? ""
+        return qs.isEmpty ? path : "\(path)?\(qs)"
+    }
+
+    private static func request(_ path: String, method: String = "GET", body: Encodable? = nil) async throws -> Data {
+        guard let url = makeURL(path) else { throw APIError(message: "Bad URL.") }
+        // Encode the body once; reused across retries.
+        let encodedBody: Data? = try body.map { try JSONEncoder().encode(AnyEncodable($0)) }
+
+        var attempt = 0
+        var didRefreshFor401 = false
+        var lastError: Error = APIError(message: "Request failed.")
+
+        while attempt < maxRetries {
+            attempt += 1
+
+            guard let token = await accessToken() else { throw APIError(message: "Not signed in.") }
+            var req = URLRequest(url: url)
+            req.httpMethod = method
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            if let encodedBody {
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.httpBody = encodedBody
+            }
+
+            do {
+                let (data, response) = try await session.data(for: req)
+                guard let http = response as? HTTPURLResponse else {
+                    throw APIError(message: "Bad response.")
+                }
+                let status = http.statusCode
+
+                if (200..<300).contains(status) { return data }
+
+                // 401: try one token refresh + retry before failing.
+                if status == 401, !didRefreshFor401 {
+                    didRefreshFor401 = true
+                    _ = await accessToken(forceRefresh: true)
+                    continue
+                }
+
+                // Other 4xx are client errors — not retryable.
+                if (400..<500).contains(status) {
+                    let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "Request failed."
+                    throw APIError(message: msg)
+                }
+
+                // 5xx: server error — retry with backoff.
+                let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "Server error."
+                lastError = APIError(message: msg)
+                if attempt < maxRetries { try? await backoff(attempt: attempt) }
+                continue
+            } catch let error as APIError {
+                // Already-classified (e.g. 4xx) — propagate without retrying.
+                throw error
+            } catch {
+                // Network/transport error (timeout, connection lost, etc.) — retry.
+                if Task.isCancelled { throw error }
+                lastError = error
+                if attempt < maxRetries { try? await backoff(attempt: attempt) }
+                continue
+            }
         }
-        let (data, response) = try await URLSession.shared.data(for: req)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "Request failed."
-            throw APIError(message: msg)
-        }
-        return data
+        throw lastError
+    }
+
+    /// Exponential backoff: ~0.5s, 1s, 2s … with a little jitter.
+    private static func backoff(attempt: Int) async throws {
+        let base = 0.5 * pow(2.0, Double(attempt - 1))
+        let jitter = Double.random(in: 0...0.25)
+        try await Task.sleep(nanoseconds: UInt64((base + jitter) * 1_000_000_000))
     }
 
     // MARK: TMDB
 
     static func tmdbSearch(query: String = "", tab: String = "trending") async throws -> [TmdbResult] {
-        var items = URLComponents()
-        items.queryItems = query.isEmpty ? [.init(name: "tab", value: tab)] : [.init(name: "q", value: query)]
-        let qs = items.percentEncodedQuery ?? ""
-        let path = "api/m/tmdb/search\(qs.isEmpty ? "" : "?\(qs)")"
+        let items: [URLQueryItem] = query.isEmpty ? [.init(name: "tab", value: tab)] : [.init(name: "q", value: query)]
+        let path = pathWithQuery("api/m/tmdb/search", items)
         struct Resp: Decodable { let results: [TmdbResult] }
         return try JSONDecoder().decode(Resp.self, from: try await request(path)).results
     }
@@ -57,9 +144,9 @@ enum WebAPI {
     // MARK: GIFs
 
     static func gifSearch(_ query: String) async throws -> [GifHit] {
-        let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let path = pathWithQuery("api/m/gifs", [.init(name: "q", value: query)])
         struct Resp: Decodable { let gifs: [GifHit] }
-        return try JSONDecoder().decode(Resp.self, from: try await request("api/m/gifs?q=\(q)")).gifs
+        return try JSONDecoder().decode(Resp.self, from: try await request(path)).gifs
     }
 
     // MARK: YouTube import
@@ -89,7 +176,8 @@ enum WebAPI {
     }
 
     static func unregisterPush(token: String) async {
-        _ = try? await request("api/m/push/register?token=\(token)", method: "DELETE")
+        let path = pathWithQuery("api/m/push/register", [.init(name: "token", value: token)])
+        _ = try? await request(path, method: "DELETE")
     }
 
     // MARK: Collections (write through the server so the membership sync runs)
@@ -113,7 +201,8 @@ enum WebAPI {
     }
 
     static func deleteCollection(id: UUID) async throws {
-        _ = try await request("api/m/collections?id=\(id.uuidString)", method: "DELETE")
+        let path = pathWithQuery("api/m/collections", [.init(name: "id", value: id.uuidString)])
+        _ = try await request(path, method: "DELETE")
     }
 
     static func setCollectionOverride(collectionId: UUID, articleId: UUID, mode: String) async throws {

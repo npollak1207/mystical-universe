@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { PostCard } from "@/components/post-card";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 import { loadReplies } from "@/lib/actions/posts";
 import type { PostWithContext, TitleKind } from "@/lib/database.types";
 
@@ -48,7 +48,7 @@ function PostThread({
 
       {replying && signedIn && (
         <div className="px-4 pb-3 pl-14">
-          <PostComposer
+          <PostComposerLazy
             titles={[]}
             parentId={post.id}
             placeholder="Post your reply…"

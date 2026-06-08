@@ -87,16 +87,25 @@ export async function createServerRecord(
     .single();
   if (error || !server) throw new Error(error?.message ?? "Could not create server.");
 
+  // No multi-statement transaction over the REST client, so on a follow-up
+  // failure we compensate by deleting the server (cascades to members/channels/
+  // invites) rather than leaving a half-built, owner-less server behind.
   const { error: memberErr } = await admin
     .from("server_members")
     .insert({ server_id: server.id, user_id: ownerId, role: "owner" });
-  if (memberErr) throw new Error(`Server created but owner membership failed: ${memberErr.message}`);
+  if (memberErr) {
+    await admin.from("servers").delete().eq("id", server.id);
+    throw new Error(`Could not create server: ${memberErr.message}`);
+  }
 
   const seeds = templateChannels(input.template ?? "general", input.titleId ?? null);
   const { error: channelsErr } = await admin
     .from("channels")
     .insert(seeds.map((c) => ({ server_id: server.id, ...c })));
-  if (channelsErr) throw new Error(`Server created but default channels failed: ${channelsErr.message}`);
+  if (channelsErr) {
+    await admin.from("servers").delete().eq("id", server.id);
+    throw new Error(`Could not create server: ${channelsErr.message}`);
+  }
 
   // Permanent invite link so the owner can share immediately.
   await admin.from("server_invites").insert({
@@ -183,21 +192,14 @@ export async function acceptInviteRecord(
   code: string,
 ): Promise<{ slug: string } | { error: "invalid" | "expired" | "used" }> {
   const admin = createSupabaseAdminClient();
-  const { data: invite } = await admin
-    .from("server_invites")
-    .select("code, server_id, expires_at, max_uses, uses")
-    .eq("code", code)
-    .maybeSingle();
-  if (!invite) return { error: "invalid" };
-  if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) return { error: "expired" };
-  if (invite.max_uses != null && invite.uses >= invite.max_uses) return { error: "used" };
-
-  await admin.from("server_members").upsert(
-    { server_id: invite.server_id, user_id: userId, role: "member", via_code: code },
-    { onConflict: "server_id,user_id" },
-  );
-  await admin.from("server_invites").update({ uses: invite.uses + 1 }).eq("code", code);
-
-  const { data: server } = await admin.from("servers").select("slug").eq("id", invite.server_id).single();
-  return { slug: (server?.slug as string) ?? "" };
+  // Redeem atomically in a single DB function: it locks the invite row
+  // (`for update`), re-checks expiry/uses under the lock, adds the member, and
+  // increments `uses` — so concurrent redemptions can't exceed `max_uses`
+  // (the old read-check-then-increment was a TOCTOU race). Already-members
+  // succeed idempotently without consuming a use.
+  const { data, error } = await admin.rpc("redeem_server_invite", { p_code: code, p_user: userId });
+  if (error) return { error: "invalid" };
+  const result = (data ?? {}) as { slug?: string; error?: "invalid" | "expired" | "used" };
+  if (result.error) return { error: result.error };
+  return { slug: result.slug ?? "" };
 }

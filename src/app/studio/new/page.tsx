@@ -1,6 +1,6 @@
 import { getCategories, getTitles, getAllTags, getStaffProfiles } from "@/lib/queries";
 import { requireRole } from "@/lib/dal";
-import { ArticleEditor } from "@/components/article-editor";
+import { ArticleEditorLazy } from "@/components/article-editor-lazy";
 
 export default async function NewArticlePage() {
   const profile = await requireRole("author");
@@ -14,7 +14,7 @@ export default async function NewArticlePage() {
   return (
     <div>
       <h1 className="mb-6 font-display text-2xl font-bold text-snow">New article</h1>
-      <ArticleEditor
+      <ArticleEditorLazy
         article={null}
         categories={categories}
         titles={titles}

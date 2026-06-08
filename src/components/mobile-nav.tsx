@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { SearchBar } from "@/components/search-bar";
 import { logout } from "@/lib/actions/auth";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import {
   Home,
   Globe,
@@ -63,6 +64,8 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
+  // Trap focus inside the open sheet; focus is restored to the hamburger on close.
+  const trapRef = useFocusTrap<HTMLDivElement>(open && mounted);
 
   useEffect(() => {
     setMounted(true);
@@ -72,8 +75,13 @@ export function MobileNav({
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -117,7 +125,13 @@ export function MobileNav({
       </button>
 
       {open && mounted && createPortal(
-        <div className="fixed inset-0 z-[80] flex flex-col bg-night/98 backdrop-blur-xl">
+        <div
+          ref={trapRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="fixed inset-0 z-[80] flex flex-col bg-night/98 backdrop-blur-xl"
+        >
           <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
             <span className="font-display text-lg font-extrabold text-snow">
               The Mystical <span className="text-accent">Universe</span>

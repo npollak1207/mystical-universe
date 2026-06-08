@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
 import { getProfileStats, getTrendingArticles } from "@/lib/queries";
@@ -30,8 +31,14 @@ function RailCard({ title, href, actionLabel, children }: {
 
 function Poster({ url, name, className = "h-12 w-8" }: { url: string | null; name: string; className?: string }) {
   if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={name} className={`flex-none rounded object-cover ${className}`} />;
+    // `fill` + a sized relative box keeps the existing className-driven sizing
+    // while reserving space (no layout shift). Posters are small, fixed-width
+    // thumbnails, so a 200px `sizes` hint avoids over-fetching.
+    return (
+      <span className={`relative block flex-none overflow-hidden rounded ${className}`}>
+        <Image src={url} alt={name} fill sizes="200px" className="object-cover" />
+      </span>
+    );
   }
   return (
     <span className={`grid flex-none place-items-center rounded bg-faint text-muted ${className}`}>
@@ -48,8 +55,9 @@ export async function ProfileMiniCard({ profile }: { profile: Profile }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-panel">
       {profile.banner_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={profile.banner_url} alt="" className="h-16 w-full object-cover" />
+        <div className="relative h-16 w-full">
+          <Image src={profile.banner_url} alt="" fill sizes="(max-width: 768px) 100vw, 320px" className="object-cover" />
+        </div>
       ) : (
         <div className="h-16 w-full bg-gradient-to-r from-accent/30 to-accent-bright/20" />
       )}

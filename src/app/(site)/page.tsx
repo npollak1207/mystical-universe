@@ -16,7 +16,7 @@ import { LatestVideos } from "@/components/latest-videos";
 import { ChannelHero } from "@/components/channel-hero";
 import { Container } from "@/components/ui/container";
 import { SectionHeader } from "@/components/ui/section-header";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 import { FeedStream } from "@/components/feed";
 import { NewPostsPill } from "@/components/new-posts-pill";
 import { WhoToFollow } from "@/components/who-to-follow";
@@ -68,7 +68,7 @@ export default async function HomePage({
       {/* Center — the feed */}
       <div className="w-full min-w-0 max-w-2xl flex-1">
         <NewPostsPill />
-        <PostComposer titles={titles.map((t) => ({ id: t.id, name: t.name }))} />
+        <PostComposerLazy titles={titles.map((t) => ({ id: t.id, name: t.name }))} />
         <div className="mt-2 text-right">
           <Link href="/write/new" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-bright hover:underline">
             <Pen className="h-4 w-4" /> Write a full review or list

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 import { PostCard } from "@/components/post-card";
@@ -140,8 +141,14 @@ export function FeedItemView({
           </p>
         </div>
         {a.hero_image_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={a.hero_image_url} alt="" className="h-20 w-28 flex-none rounded-lg border border-line object-cover" />
+          <Image
+            src={a.hero_image_url}
+            alt={a.title}
+            width={112}
+            height={80}
+            sizes="112px"
+            className="h-20 w-28 flex-none rounded-lg border border-line object-cover"
+          />
         )}
       </Link>
     </article>

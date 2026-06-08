@@ -16,7 +16,7 @@ import { CommentSection } from "@/components/comment-section";
 import { CommentRealtime } from "@/components/comment-realtime";
 import { ReactionControl } from "@/components/reaction-control";
 import { ReportArticleButton } from "@/components/report-article";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 import { getCurrentProfile } from "@/lib/dal";
 import { JsonLd } from "@/components/json-ld";
 import { ReadingProgress } from "@/components/reading-progress";
@@ -291,7 +291,7 @@ async function ShareArticleGate({ articleId, articleTitle }: { articleId: string
       <h2 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-muted">
         Share to your feed
       </h2>
-      <PostComposer
+      <PostComposerLazy
         titles={[]}
         attachArticle={{ id: articleId, title: articleTitle }}
         placeholder="Add your take…"

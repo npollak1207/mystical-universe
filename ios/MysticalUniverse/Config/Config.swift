@@ -31,8 +31,10 @@ enum Config {
     /// localhost for `npm run dev`; set API_BASE_URL in Secrets.xcconfig to the
     /// deployed site for release builds.
     static let apiBaseURL: URL = {
+        let fallback = URL(string: "http://localhost:3000") ?? URL(fileURLWithPath: "/")
         let raw = (Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return URL(string: raw.isEmpty ? "http://localhost:3000" : raw) ?? URL(string: "http://localhost:3000")!
+        if raw.isEmpty { return fallback }
+        return URL(string: raw) ?? fallback
     }()
 }

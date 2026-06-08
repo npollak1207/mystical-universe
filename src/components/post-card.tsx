@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -82,8 +83,7 @@ function TitleChip({ title, season, episode }: { title: NonNullable<PostWithCont
       className="mt-2 inline-flex items-center gap-2 rounded-full border border-line bg-panel2 py-1 pl-1 pr-3 text-sm transition hover:border-accent/50"
     >
       {title.poster_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={title.poster_url} alt="" className="h-7 w-5 rounded object-cover" />
+        <Image src={title.poster_url} alt="" width={20} height={28} sizes="20px" className="h-7 w-5 rounded object-cover" />
       ) : (
         <span className="grid h-7 w-5 place-items-center rounded bg-faint text-muted">
           <Film className="h-3 w-3" />
@@ -262,8 +262,7 @@ export function PostCard({
               className="mt-2 flex gap-3 overflow-hidden rounded-xl border border-line transition hover:border-accent/40"
             >
               {post.article.hero_image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.article.hero_image_url} alt="" className="h-20 w-28 flex-none object-cover" />
+                <Image src={post.article.hero_image_url} alt={post.article.title} width={112} height={80} sizes="112px" className="h-20 w-28 flex-none object-cover" />
               ) : (
                 <span className="grid h-20 w-28 flex-none place-items-center bg-faint text-muted">
                   <FileText className="h-6 w-6" />

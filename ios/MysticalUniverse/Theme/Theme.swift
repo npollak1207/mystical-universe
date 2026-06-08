@@ -28,11 +28,25 @@ enum Theme {
 
     // Type — oversized display + clean body. (System stand-ins for
     // Archivo/Inter until the brand fonts are bundled.)
+    //
+    // NOTE: `.system(size:)` produces a *fixed* point size that does NOT scale
+    // with Dynamic Type. To keep these brand sizes while still respecting the
+    // user's preferred content size, wrap the point size in a `UIFontMetrics`
+    // scale so it grows proportionally (anchored to the Body text style). This
+    // is a no-op at the default content size, so existing layouts are unchanged.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
-        .system(size: size, weight: weight, design: .default)
+        .system(size: scaled(size), weight: weight, design: .default)
     }
     static func body(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .default)
+        .system(size: scaled(size), weight: weight, design: .default)
+    }
+
+    /// Scale a fixed point size for the current Dynamic Type setting (anchored
+    /// to the Body metric). At the default content size this returns `size`
+    /// unchanged, so the design is pixel-identical until the user opts into a
+    /// larger (or smaller) text size in Settings / accessibility.
+    private static func scaled(_ size: CGFloat) -> CGFloat {
+        UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
     }
 }
 

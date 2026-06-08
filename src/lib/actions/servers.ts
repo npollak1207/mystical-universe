@@ -12,6 +12,14 @@ import { notify } from "@/lib/actions/notifications";
 import { searchTmdb } from "@/lib/tmdb";
 import type { ServerRole } from "@/lib/database.types";
 
+// Surface a Supabase write error instead of silently redirecting as if it
+// succeeded. Most writes here are guarded only by RLS — when a policy blocks
+// the row, PostgREST returns an error (or zero affected rows) rather than
+// throwing, so without this the user sees a false success.
+function assertOk(res: { error: { message: string } | null }): void {
+  if (res.error) throw new Error(res.error.message);
+}
+
 // ----- Servers -------------------------------------------------------------
 
 const ServerSchema = z.object({
@@ -121,15 +129,17 @@ export async function updateServer(formData: FormData) {
     isPublic: formData.get("isPublic") === "on" || formData.get("isPublic") === "true",
   });
   const supabase = await createSupabaseServerClient();
-  await supabase
-    .from("servers")
-    .update({
-      name: p.name,
-      description: p.description || null,
-      is_public: p.isPublic,
-      icon_url: (formData.get("iconUrl") as string) || null,
-    })
-    .eq("id", id);
+  assertOk(
+    await supabase
+      .from("servers")
+      .update({
+        name: p.name,
+        description: p.description || null,
+        is_public: p.isPublic,
+        icon_url: (formData.get("iconUrl") as string) || null,
+      })
+      .eq("id", id),
+  );
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -138,7 +148,7 @@ export async function deleteServer(formData: FormData) {
   await requireProfile();
   const id = formData.get("id") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("servers").delete().eq("id", id);
+  assertOk(await supabase.from("servers").delete().eq("id", id));
   revalidatePath("/servers");
   redirect("/servers");
 }
@@ -216,7 +226,7 @@ export async function createChannel(formData: FormData) {
     topic: formData.get("topic") ?? "",
   });
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("channels")
     .insert({
       server_id: serverId,
@@ -230,9 +240,10 @@ export async function createChannel(formData: FormData) {
     })
     .select("id")
     .single();
+  if (error) throw new Error(error.message);
   // Private channels start with just their creator; managers always see them.
   if (data?.id && isPrivate) {
-    await supabase.from("channel_members").insert({ channel_id: data.id, user_id: profile.id });
+    assertOk(await supabase.from("channel_members").insert({ channel_id: data.id, user_id: profile.id }));
   }
   revalidatePath(`/servers/${slug}`);
   if (data?.id) redirect(`/servers/${slug}/${data.id}`);
@@ -248,9 +259,11 @@ export async function addChannelMember(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   const { data: prof } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
   if (prof?.id) {
-    await supabase
-      .from("channel_members")
-      .upsert({ channel_id: channelId, user_id: prof.id }, { onConflict: "channel_id,user_id" });
+    assertOk(
+      await supabase
+        .from("channel_members")
+        .upsert({ channel_id: channelId, user_id: prof.id }, { onConflict: "channel_id,user_id" }),
+    );
   }
   revalidatePath(`/servers/${slug}/${channelId}`);
   redirect(`/servers/${slug}/${channelId}`);
@@ -262,7 +275,7 @@ export async function removeChannelMember(formData: FormData) {
   const slug = formData.get("slug") as string;
   const userId = formData.get("userId") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channel_members").delete().eq("channel_id", channelId).eq("user_id", userId);
+  assertOk(await supabase.from("channel_members").delete().eq("channel_id", channelId).eq("user_id", userId));
   revalidatePath(`/servers/${slug}/${channelId}`);
   redirect(`/servers/${slug}/${channelId}`);
 }
@@ -274,7 +287,7 @@ export async function createCategory(formData: FormData) {
   const name = ((formData.get("name") as string) || "").trim();
   if (!serverId || !name) redirect(`/servers/${slug}`);
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channel_categories").insert({ server_id: serverId, name });
+  assertOk(await supabase.from("channel_categories").insert({ server_id: serverId, name }));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -286,7 +299,7 @@ export async function updateChannel(formData: FormData) {
   const name = formData.get("name") as string;
   const topic = (formData.get("topic") as string) || null;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channels").update({ name: slugify(name) || name, topic }).eq("id", id);
+  assertOk(await supabase.from("channels").update({ name: slugify(name) || name, topic }).eq("id", id));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}/${id}`);
 }
@@ -296,7 +309,7 @@ export async function deleteChannel(formData: FormData) {
   const id = formData.get("id") as string;
   const slug = formData.get("slug") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channels").delete().eq("id", id);
+  assertOk(await supabase.from("channels").delete().eq("id", id));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -313,14 +326,16 @@ export async function sendChannelMessage(formData: FormData) {
   // A message needs text or an image.
   if (!channelId || (!body && !imageUrl) || body.length > 4000) return;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channel_messages").insert({
-    ...(clientId ? { id: clientId } : {}),
-    channel_id: channelId,
-    sender_id: profile.id,
-    body,
-    image_url: imageUrl,
-    reply_to_id: replyTo,
-  });
+  assertOk(
+    await supabase.from("channel_messages").insert({
+      ...(clientId ? { id: clientId } : {}),
+      channel_id: channelId,
+      sender_id: profile.id,
+      body,
+      image_url: imageUrl,
+      reply_to_id: replyTo,
+    }),
+  );
 
   // @mentions → notifications (push fires via the notifications DB webhook).
   const usernames = [...body.matchAll(/@([a-zA-Z0-9_]{2,30})/g)].map((m) => m[1].toLowerCase());
@@ -382,7 +397,7 @@ export async function editChannelMessage(formData: FormData) {
   const body = ((formData.get("body") as string) || "").trim();
   if (!id || !body) return;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channel_messages").update({ body, edited_at: new Date().toISOString() }).eq("id", id);
+  assertOk(await supabase.from("channel_messages").update({ body, edited_at: new Date().toISOString() }).eq("id", id));
 }
 
 /** Mark a channel read up to now (clears its unread badge). */
@@ -426,7 +441,7 @@ export async function deleteChannelMessage(formData: FormData) {
   await requireProfile();
   const id = formData.get("id") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("channel_messages").delete().eq("id", id);
+  assertOk(await supabase.from("channel_messages").delete().eq("id", id));
 }
 
 // ----- Membership ----------------------------------------------------------
@@ -436,9 +451,11 @@ export async function joinServer(formData: FormData) {
   const serverId = formData.get("serverId") as string;
   const slug = formData.get("slug") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("server_members").upsert(
-    { server_id: serverId, user_id: profile.id, role: "member" },
-    { onConflict: "server_id,user_id" },
+  assertOk(
+    await supabase.from("server_members").upsert(
+      { server_id: serverId, user_id: profile.id, role: "member" },
+      { onConflict: "server_id,user_id" },
+    ),
   );
   revalidatePath("/servers");
   redirect(`/servers/${slug}`);
@@ -449,7 +466,7 @@ export async function leaveServer(formData: FormData) {
   const serverId = formData.get("serverId") as string;
   const supabase = await createSupabaseServerClient();
   // Owners must transfer/delete rather than leave.
-  await supabase.from("server_members").delete().eq("server_id", serverId).eq("user_id", profile.id).neq("role", "owner");
+  assertOk(await supabase.from("server_members").delete().eq("server_id", serverId).eq("user_id", profile.id).neq("role", "owner"));
   revalidatePath("/servers");
   redirect("/servers");
 }
@@ -463,12 +480,14 @@ export async function updateMemberRole(formData: FormData) {
   if (role !== "admin" && role !== "member") redirect(`/servers/${slug}`);
   const supabase = await createSupabaseServerClient();
   // Never reassign the owner row through here.
-  await supabase
-    .from("server_members")
-    .update({ role })
-    .eq("server_id", serverId)
-    .eq("user_id", userId)
-    .neq("role", "owner");
+  assertOk(
+    await supabase
+      .from("server_members")
+      .update({ role })
+      .eq("server_id", serverId)
+      .eq("user_id", userId)
+      .neq("role", "owner"),
+  );
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -479,7 +498,7 @@ export async function kickMember(formData: FormData) {
   const slug = formData.get("slug") as string;
   const userId = formData.get("userId") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("server_members").delete().eq("server_id", serverId).eq("user_id", userId).neq("role", "owner");
+  assertOk(await supabase.from("server_members").delete().eq("server_id", serverId).eq("user_id", userId).neq("role", "owner"));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -496,7 +515,7 @@ export async function createRole(formData: FormData) {
   if (!serverId || !name) redirect(`/servers/${slug}/settings`);
   const supabase = await createSupabaseServerClient();
   // RLS ("manage roles") enforces that only owners/admins can insert.
-  await supabase.from("server_roles").insert({ server_id: serverId, name, color, unlock_title_id: unlockTitleId });
+  assertOk(await supabase.from("server_roles").insert({ server_id: serverId, name, color, unlock_title_id: unlockTitleId }));
   revalidatePath(`/servers/${slug}/settings`);
   redirect(`/servers/${slug}/settings`);
 }
@@ -506,7 +525,7 @@ export async function deleteRole(formData: FormData) {
   const id = formData.get("id") as string;
   const slug = formData.get("slug") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("server_roles").delete().eq("id", id);
+  assertOk(await supabase.from("server_roles").delete().eq("id", id));
   revalidatePath(`/servers/${slug}/settings`);
   redirect(`/servers/${slug}/settings`);
 }
@@ -519,9 +538,11 @@ export async function assignRole(formData: FormData) {
   const userId = formData.get("userId") as string;
   if (!serverId || !roleId || !userId) redirect(`/servers/${slug}`);
   const supabase = await createSupabaseServerClient();
-  await supabase.from("member_roles").upsert(
-    { server_id: serverId, role_id: roleId, user_id: userId },
-    { onConflict: "role_id,user_id" },
+  assertOk(
+    await supabase.from("member_roles").upsert(
+      { server_id: serverId, role_id: roleId, user_id: userId },
+      { onConflict: "role_id,user_id" },
+    ),
   );
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
@@ -533,7 +554,7 @@ export async function unassignRole(formData: FormData) {
   const roleId = formData.get("roleId") as string;
   const userId = formData.get("userId") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("member_roles").delete().eq("role_id", roleId).eq("user_id", userId);
+  assertOk(await supabase.from("member_roles").delete().eq("role_id", roleId).eq("user_id", userId));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -548,9 +569,9 @@ export async function toggleChannelGate(formData: FormData) {
   if (!channelId || !roleId) redirect(`/servers/${slug}`);
   const supabase = await createSupabaseServerClient();
   if (on) {
-    await supabase.from("channel_role_gates").upsert({ channel_id: channelId, role_id: roleId }, { onConflict: "channel_id,role_id" });
+    assertOk(await supabase.from("channel_role_gates").upsert({ channel_id: channelId, role_id: roleId }, { onConflict: "channel_id,role_id" }));
   } else {
-    await supabase.from("channel_role_gates").delete().eq("channel_id", channelId).eq("role_id", roleId);
+    assertOk(await supabase.from("channel_role_gates").delete().eq("channel_id", channelId).eq("role_id", roleId));
   }
   revalidatePath(`/servers/${slug}/${channelId}`);
   redirect(`/servers/${slug}/${channelId}`);
@@ -565,13 +586,15 @@ export async function createInvite(formData: FormData) {
   const maxUses = Number(formData.get("maxUses")) || null;
   const expiresDays = Number(formData.get("expiresDays")) || null;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("server_invites").insert({
-    code: randomCode(8),
-    server_id: serverId,
-    created_by: profile.id,
-    max_uses: maxUses,
-    expires_at: expiresDays ? new Date(Date.now() + expiresDays * 86400000).toISOString() : null,
-  });
+  assertOk(
+    await supabase.from("server_invites").insert({
+      code: randomCode(8),
+      server_id: serverId,
+      created_by: profile.id,
+      max_uses: maxUses,
+      expires_at: expiresDays ? new Date(Date.now() + expiresDays * 86400000).toISOString() : null,
+    }),
+  );
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }
@@ -581,7 +604,7 @@ export async function deleteInvite(formData: FormData) {
   const code = formData.get("code") as string;
   const slug = formData.get("slug") as string;
   const supabase = await createSupabaseServerClient();
-  await supabase.from("server_invites").delete().eq("code", code);
+  assertOk(await supabase.from("server_invites").delete().eq("code", code));
   revalidatePath(`/servers/${slug}`);
   redirect(`/servers/${slug}`);
 }

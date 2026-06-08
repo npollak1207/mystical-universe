@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PostComposer } from "@/components/post-composer";
+import { PostComposerLazy } from "@/components/post-composer-lazy";
 import { Pen } from "@/components/icons";
 
 /** Floating compose button → modal with the post composer, available anywhere. */
@@ -39,7 +39,7 @@ export function ComposeFab({ titles }: { titles: { id: string; name: string }[] 
                 ✕
               </button>
             </div>
-            <PostComposer titles={titles} onPosted={() => setOpen(false)} autoFocus placeholder="Share something with the community…" />
+            <PostComposerLazy titles={titles} onPosted={() => setOpen(false)} autoFocus placeholder="Share something with the community…" />
           </div>
         </div>
       )}

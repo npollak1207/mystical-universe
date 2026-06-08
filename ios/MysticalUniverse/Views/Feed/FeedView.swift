@@ -36,12 +36,16 @@ struct FeedView: View {
                         Avatar(urlString: auth.profile?.avatarURL, name: auth.profile?.displayName ?? "?", size: 30)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Menu")
+                    .accessibilityHint("Opens the side menu")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { showingComposer = true } label: { Label("New post", systemImage: "bubble.left") }
                         Button { showingWriteArticle = true } label: { Label("Write article", systemImage: "doc.text") }
                     } label: { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("Create")
+                    .accessibilityHint("New post or article")
                 }
             }
             .appDestinations()
@@ -176,6 +180,7 @@ struct PostRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Avatar(urlString: post.author?.avatarURL, name: post.author?.displayName ?? "?", size: 42)
+                .accessibilityLabel("\(post.author?.displayName ?? "Someone")'s avatar")
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(post.author?.displayName ?? "Someone")
@@ -251,23 +256,30 @@ struct PostRow: View {
     private var actions: some View {
         HStack(spacing: 22) {
             Label("\(post.replyCount)", systemImage: "bubble.right")
+                .accessibilityLabel("\(post.replyCount) replies")
             Button { Task { await repost() } } label: {
                 Label("\(post.repostCount + (didRepost ? 1 : 0))", systemImage: "arrow.2.squarepath")
                     .foregroundStyle(didRepost ? Theme.accent : Theme.muted)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(didRepost ? "Reposted" : "Repost")
+            .accessibilityHint("\(post.repostCount + (didRepost ? 1 : 0)) reposts")
             Button(action: { onLike?() }) {
                 Label("\(post.likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
                     .foregroundStyle(isLiked ? .pink : Theme.muted)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(isLiked ? "Unlike" : "Like")
+            .accessibilityHint("\(post.likeCount) likes")
             Button { Task { await bookmark() } } label: {
                 Image(systemName: didBookmark ? "bookmark.fill" : "bookmark")
                     .foregroundStyle(didBookmark ? Theme.gold : Theme.muted)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(didBookmark ? "Remove bookmark" : "Bookmark")
             ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up") }
                 .foregroundStyle(Theme.muted)
+                .accessibilityLabel("Share")
             Spacer()
         }
         .font(Theme.body(13))
@@ -303,6 +315,7 @@ struct PostRow: View {
         } label: {
             Image(systemName: "ellipsis").foregroundStyle(Theme.muted).font(Theme.body(13))
         }
+        .accessibilityLabel("More options")
         .sheet(isPresented: $showQuote) { ComposerView(quoting: post) {} }
         .sheet(isPresented: $showEdit) { editSheet }
     }
@@ -565,17 +578,27 @@ struct ComposerView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 22) {
                         PhotosPicker(selection: $photoItems, maxSelectionCount: 4, matching: .images) { Image(systemName: "photo") }
+                            .accessibilityLabel("Add photos")
                         PhotosPicker(selection: $videoItem, matching: .videos) { Image(systemName: "video") }
+                            .accessibilityLabel("Add video")
                         Button { showGifPicker = true } label: { Image(systemName: "rectangle.stack.badge.play") }
+                            .accessibilityLabel("Add GIF")
                         Button { showEmoji = true } label: { Image(systemName: "face.smiling") }
+                            .accessibilityLabel("Add emoji")
                         Button { withAnimation { pollEnabled.toggle() } } label: {
                             Image(systemName: "list.bullet").foregroundStyle(pollEnabled ? Theme.accentBright : Theme.accent)
                         }
+                        .accessibilityLabel("Poll")
+                        .accessibilityValue(pollEnabled ? "On" : "Off")
                         Button { showTitlePicker = true } label: { Image(systemName: "film") }
+                            .accessibilityLabel("Attach title")
                         Button { showArticlePicker = true } label: { Image(systemName: "doc.text") }
+                            .accessibilityLabel("Attach article")
                         Button { withAnimation { scheduleOn.toggle() } } label: {
                             Image(systemName: "clock").foregroundStyle(scheduleOn ? Theme.accentBright : Theme.accent)
                         }
+                        .accessibilityLabel("Schedule")
+                        .accessibilityValue(scheduleOn ? "On" : "Off")
                     }
                     .font(.system(size: 18))
                     .foregroundStyle(Theme.accent)
@@ -765,6 +788,7 @@ struct PostThreadView: View {
                     .padding(10).background(Theme.brandGradient, in: Circle())
             }
             .disabled(sending || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel("Send reply")
         }
         .padding(12)
         .background(.ultraThinMaterial)

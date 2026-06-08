@@ -245,14 +245,26 @@ struct SpoilerText: View {
 /// A YouTube thumbnail that opens the video.
 struct YouTubeCard: View {
     let videoId: String
+    private var watchURL: URL? {
+        let encoded = videoId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? videoId
+        return URL(string: "https://www.youtube.com/watch?v=\(encoded)")
+    }
     var body: some View {
-        Link(destination: URL(string: "https://www.youtube.com/watch?v=\(videoId)")!) {
-            ZStack {
-                RemoteImage(urlString: "https://img.youtube.com/vi/\(videoId)/hqdefault.jpg")
-                    .frame(maxWidth: .infinity).frame(height: 200).clipped()
-                Image(systemName: "play.circle.fill").font(.system(size: 54)).foregroundStyle(.white.opacity(0.9))
+        Group {
+            if let watchURL {
+                Link(destination: watchURL) { thumbnail }
+            } else {
+                thumbnail
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
+    }
+
+    private var thumbnail: some View {
+        ZStack {
+            RemoteImage(urlString: "https://img.youtube.com/vi/\(videoId)/hqdefault.jpg")
+                .frame(maxWidth: .infinity).frame(height: 200).clipped()
+            Image(systemName: "play.circle.fill").font(.system(size: 54)).foregroundStyle(.white.opacity(0.9))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
