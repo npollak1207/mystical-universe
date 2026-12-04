@@ -83,6 +83,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line py-5 text-center text-xs text-muted">
         © <CurrentYear /> The Mystical Universe · Built for people who love the screen.
+        {" · "}Website by <a href="https://sunstatedevworks.com" className="transition hover:text-accent-bright">Sunstate DevWorks</a>
       </div>
     </footer>
   );
